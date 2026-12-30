@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-62 -62 124 124" width="124" height="124">
+  <title>Starling · Cracked cockpit window</title>
+  <defs>
+    <linearGradient id="port" x1=".2" y1="0" x2=".85" y2="1">
+      <stop stop-color="#acfff3"/>
+      <stop offset=".43" stop-color="#38bace"/>
+      <stop offset="1" stop-color="#235ca0"/>
+    </linearGradient>
+    <clipPath id="glass"><circle cy="-4" r="41"/></clipPath>
+  </defs>
+  <g id="window" aria-label="Cockpit window" transform="rotate(-34)" stroke="#162843" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" data-part="">
+    <g aria-label="Rim">
+      <circle r="59" fill="#284865"/>
+      <circle cy="-4" r="56" fill="#97c2c8"/>
+      <circle cy="-4" r="44" fill="url(#port)" stroke-width="6"/>
+      <path d="M-1-54h1M-1 46h1M-51-4h1M49-4h1" fill="none"/>
+    </g>
+    <g aria-label="Glass" clip-path="url(#glass)" stroke="none">
+      <path d="M-38-12Q-35-38-3-43Q-22-36-29-10Z" fill="#e1fff0"/>
+      <path d="M-30 16L16-36M-17 27L29-27" fill="none" stroke="#ddffed" opacity=".6" stroke-width="5"/>
+      <path d="M-23 29Q21 36 35-20Q49 17 8 36Q-10 39-23 29" fill="#24508a"/>
+      <path d="M7-8L-3-15L-1-25L-9-32L-4-47L28-34L19-19L22-16Z" fill="#dffaff" opacity=".34"/>
+      <path d="M7-8L30-1L36-6L45-3L37 17L19 7Z" fill="#153862" opacity=".6"/>
+    </g>
+    <g aria-label="Impact cracks" clip-path="url(#glass)">
+      <path d="M6-8L-4-15L-2-25L-10-32L-5-47M6-8L20-16L18-19L27-35M6-8L30-1L36-6L45-3M6-8L13 9L10 19L18 37M6-8L-4-6L-21 12L-28 10L-46 23M-21 12L-18 25L-24 37M-4-6L-16-13L-31-9L-44-16" fill="none" stroke-width="2.4"/>
+      <path d="M5-8L-5-15L-3-25L-11-32L-6-47M6-9L19-16L17-19L26-35M7-9L30-2L36-7L45-4M8-7L14 9L11 19L19 37M4-6L-3-5L-21 13L-28 11L-46 24M-20 12L-17 25L-23 37M-4-7L-16-14L-31-10L-44-17" fill="none" stroke="#e2fff7" stroke-width="1.25"/>
+      <path d="M2-9L5-15L11-10L16-9L9-4L7 0L3-5L-1-7Z" fill="#123457" stroke="#c8fffa" stroke-width="1.1"/>
+      <path d="M-3-18L-11-23M22-3L30 5M-16 5L-17 .5M11 14L4 19L-1 27M20-17L29-20" stroke="#0f334f" stroke-width="1.2" fill="none"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,12 @@
+mouse-pointer-2 mouse-pointer pen-tool pencil minus square circle triangle star type image hand zoom-in zoom-out pipette
+grid-3x3 magnet scan maximize minimize chevron-up chevron-down chevron-right chevron-left chevrons-up-down
+arrow-up arrow-down arrow-up-right arrow-left arrow-right arrow-down-to-line arrow-up-from-line
+circle-help x check copy clipboard clipboard-paste download upload folder-open file-plus-2 plus rotate-ccw rotate-cw undo-2 redo-2
+layers layers-2 folder folder-plus group ungroup lock lock-open eye eye-off trash-2 settings-2 history
+merge combine scissors flip-horizontal-2 flip-vertical-2 shrink expand palette paint-bucket droplet
+align-start-horizontal align-end-horizontal align-center-horizontal align-start-vertical align-end-vertical align-center-vertical
+blend square-dashed circle-dashed circle-slash-2 ruler spline vector-square crop move-horizontal mouse-pointer-click
+sparkles wand-sparkles hourglass panels-top-left panel-right panel-left save send link unlink ellipsis ellipsis-vertical
+message-square-text focus file-image gallery-horizontal-end copy-plus move-up move-down square-plus maximize-2
+file-pen-line swatch-book hexagon external-link refresh-cw rotate-ccw-square bring-to-front send-to-back circle-dot circle-small
+arrow-down-up paperclip file-code-2 command keyboard file-down hard-drive line-squiggle baseline sun

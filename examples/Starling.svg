@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 800" width="1100" height="800">
+  <title>Starling</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#121a40"/><stop offset=".5" stop-color="#24457a"/><stop offset=".78" stop-color="#547cb0"/><stop offset="1" stop-color="#ffbd9d"/>
+    </linearGradient>
+    <radialGradient id="sun" cx=".28" cy=".22" r=".84">
+      <stop stop-color="#ffe3a5"/><stop offset=".54" stop-color="#ffac68"/><stop offset="1" stop-color="#fa6766"/>
+    </radialGradient>
+    <linearGradient id="sea" x2=".2" y2="1">
+      <stop stop-color="#78e5dc"/><stop offset="1" stop-color="#4273a8"/>
+    </linearGradient>
+    <linearGradient id="ivory" x2="0" y2="1">
+      <stop stop-color="#fffef0"/><stop offset=".58" stop-color="#fff0d8"/><stop offset="1" stop-color="#f2bf9a"/>
+    </linearGradient>
+    <linearGradient id="coral" x2=".1" y2="1">
+      <stop stop-color="#ff9362"/><stop offset=".5" stop-color="#ff5949"/><stop offset="1" stop-color="#c12648"/>
+    </linearGradient>
+    <linearGradient id="port" x1=".2" y1="0" x2=".85" y2="1">
+      <stop stop-color="#96f9e8"/><stop offset=".43" stop-color="#38bace"/><stop offset="1" stop-color="#235ca0"/>
+    </linearGradient>
+    <linearGradient id="trail" x1="1" y1="0" x2="0" y2="0">
+      <stop stop-color="#ffec9f"/><stop offset=".4" stop-color="#ff9a56"/><stop offset="1" stop-color="#ff6559"/>
+    </linearGradient>
+  </defs>
+  <g id="atmosphere" aria-label="Deep space" data-md-locked="">
+    <rect width="1100" height="800" fill="url(#sky)"/>
+    <path d="M0 456 Q594 281 1100 23V118Q564 356 0 473Z" fill="#9e98f4" opacity=".05"/>
+    <path d="M0 536 Q650 368 1100 116V194Q653 389 0 548Z" fill="#70cfff" opacity=".045"/>
+    <path d="M0 591 Q565 474 1100 204V302Q553 499 0 608Z" fill="#bfefff" opacity=".06"/>
+  </g>
+  <g id="stars" aria-label="Star field" fill="#fff2d6">
+    <path d="M92 90l3 15 13 3-13 3-3 15-3-15-13-3 13-3zM423 224l2 10 10 2-10 2-2 11-2-11-10-2 10-2zM531 110l4 22 18 4-18 4-4 22-4-22-18-4 18-4zM834 63l2 10 9 2-9 2-2 11-2-11-9-2 9-2zM967 313l3 15 13 3-13 3-3 16-3-16-13-3 13-3zM812 506l3 16 14 3-14 3-3 16-3-16-14-3 14-3zM95 421l3 18 15 3-15 3-3 18-3-18-15-3 15-3zM304 453l2 9 8 2-8 2-2 9-2-9-8-2 8-2z"/>
+    <path d="M471 164L615 62 481 164zM910 428L1058 330 921 428zM106 520L266 405 117 520zM712 146L861 41 723 146z" fill="#accef6" opacity=".62"/>
+    <path d="M40 339L96 300M434 141L551 59M549 177L593 144M936 254L1021 194M992 288L1078 228M326 430L393 382M338 118L424 58M679 536L797 453M45 563L110 516M731 570L757 552" fill="none" stroke="#cce7ff" stroke-width="2" stroke-linecap="round" opacity=".38"/>
+    <g fill="#fff2d8">
+      <circle cx="61" cy="264" r="3"/><circle cx="156" cy="62" r="2.8"/><circle cx="335" cy="82" r="3.4"/><circle cx="300" cy="374" r="3"/><circle cx="85" cy="334" r="2.8"/><circle cx="443" cy="81" r="2"/><circle cx="158" cy="401" r="2.8"/><circle cx="420" cy="387" r="3.2"/><circle cx="472" cy="165" r="3.2"/><circle cx="601" cy="208" r="2.8"/><circle cx="723" cy="48" r="3"/><circle cx="686" cy="209" r="2.4"/><circle cx="977" cy="73" r="3.4"/><circle cx="1021" cy="161" r="2.4"/><circle cx="1030" cy="403" r="3.2"/><circle cx="910" cy="427" r="3.5"/><circle cx="924" cy="298" r="2.2"/><circle cx="773" cy="459" r="3.2"/><circle cx="966" cy="558" r="2.8"/><circle cx="890" cy="544" r="2.2"/><circle cx="38" cy="476" r="2.6"/><circle cx="216" cy="478" r="2.6"/><circle cx="147" cy="582" r="3.2"/><circle cx="694" cy="575" r="2.6"/>
+    </g>
+    <path d="M40 57h.1M232 91h.1M310 45h.1M176 120h.1M98 224h.1M40 187h.1M184 346h.1M364 395h.1M382 276h.1M405 181h.1M474 203h.1M390 110h.1M465 59h.1M560 47h.1M573 107h.1M607 130h.1M667 68h.1M657 177h.1M753 120h.1M822 134h.1M912 51h.1M1038 49h.1M1040 99h.1M963 154h.1M1057 289h.1M972 253h.1M856 376h.1M907 338h.1M807 404h.1M832 446h.1M856 473h.1M1045 540h.1M1068 480h.1M789 570h.1M633 547h.1M618 590h.1M550 641h.1M122 481h.1M241 418h.1M258 465h.1M62 548h.1M18 399h.1M42 274h.1M108 559h.1M251 553h.1M134 187h.1" fill="none" stroke="#e2f3ff" stroke-width="3.6" stroke-linecap="round" opacity=".66"/>
+  </g>
+  <g id="planet" aria-label="Ringed planet" transform="translate(241 237) rotate(-22)" data-part="">
+    <ellipse rx="192" ry="34" fill="none" stroke="#fdb888" stroke-width="8"/>
+    <circle r="116" fill="url(#sun)"/>
+    <path d="M-112-29Q-20-2 109-40L115-16Q48 11-116-7Z" fill="#ff9160"/>
+    <path d="M-96-65Q12-33 101-57L104-51Q8-24-102-55Z" fill="#ffe0a4"/>
+    <path d="M-77-86Q-17-66 88-75Q26-54-87-77Z" fill="#ffb56f"/>
+    <path d="M-116-2Q-69 48 106 48A116 116 0 0 1-116-2Z" fill="#f27461"/>
+    <path d="M-107 44Q-48 63 91 70L72 90Q-54 80-101 57Z" fill="#cf4a58" opacity=".66"/>
+    <path d="M-81 82Q-31 97 60 99Q-11 141-81 82Z" fill="#d34855"/>
+    <path d="M-192 0C-192 56 192 56 192 0" fill="none" stroke="#ffe0ab" stroke-width="12" stroke-linecap="round"/>
+    <path d="M-214-5C-240 68 224 79 216-4" fill="none" stroke="#ffb689" stroke-width="3"/>
+    <path d="M-160 32Q-57 63 107 43" fill="none" stroke="#fff5d7" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <g id="moon" aria-label="Little moon" data-part="">
+    <circle cx="965" cy="486" r="38" fill="url(#sea)"/>
+    <path d="M944 454Q988 480 953 522A38 38 0 0 0 944 454Z" fill="#3172a0"/>
+    <g fill="#19588b" opacity=".5">
+      <circle cx="943" cy="480" r="7"/><circle cx="957" cy="495" r="4"/><circle cx="957" cy="469" r="4"/><circle cx="980" cy="504" r="7"/>
+    </g>
+  </g>
+  <g id="ridgelines" aria-label="Lunar horizon">
+    <path fill="#9ab3cf" d="M0 668L88 626L137 639L231 613L307 655L482 687L604 648L648 660L758 598L793 612L844 584L919 626L973 607L1100 629V800H0Z"/>
+    <path fill="#5974a6" d="M0 586L80 600L159 679L294 671L425 705L509 699L625 670L715 680L806 630L868 645L986 578L1012 592L1100 541V800H0Z"/>
+    <path fill="#3d5687" d="M551 717L723 660L790 685L860 656L902 669L975 621L1033 641L1100 609V800H540ZM0 612L75 646L93 686L186 719L0 755Z"/>
+    <path fill="#21345d" d="M417 800L615 723L658 725L801 675L866 698L954 675L1067 602L1100 610V800Z"/>
+    <path fill="#172647" d="M0 674L144 728L253 725L433 779L487 788L599 762L657 774L795 727L895 728L1050 679L1100 684V800H0Z"/>
+    <path fill="#101c39" d="M0 784L89 734L205 756L239 742L440 800ZM602 800L782 780L860 755L949 759L1100 695V800Z"/>
+  </g>
+  <g id="exhaust" aria-label="Comet trail" transform="translate(618 357) rotate(-34)" data-part="">
+    <path d="M-165-48L-898-5 -835 110 -174 52Z" fill="#ff6952"/>
+    <path d="M-195-33L-844 14 -848 72 -179 37Z" fill="url(#trail)"/>
+    <path d="M-168-19L-719 39 -189 27Z" fill="#fff4bd"/>
+    <path d="M-278-53L-545-45M-411 82L-773 122M-239-84L-431-91M-396-120L-681-135M-425 121L-521 139M-276 119L-334 130" fill="none" stroke="#ffc787" stroke-width="4" stroke-linecap="round"/>
+    <path d="M-246-58L-480-48M-379 126L-627 169M-466-89L-572-94M-368-140L-426-146" fill="none" stroke="#ffe7b0" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+  <g id="ship" aria-label="Starling" transform="translate(618 357) rotate(-34)" stroke="#162843" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <g id="upper-fin" aria-label="Upper fin" data-part="">
+      <path d="M-186-31L-274-151Q-277-158-260-158Q-132-151-31-54Z" fill="url(#coral)"/>
+      <path d="M-258-149L-179-65L-128-75Q-174-131-258-149" fill="#ff9b67" stroke="none"/>
+      <path d="M-243-104Q-192-90-171-44L-77-60L-86-84Z" fill="#bd3052" stroke="none"/>
+    </g>
+    <g id="engine" aria-label="Thruster" data-part="">
+      <path d="M-210-43L-140-54V54L-210 43Q-223 0-210-43Z" fill="#2b5273"/>
+      <path d="M-228-36L-203-43Q-212-5-203 43L-228 36Q-237 0-228-36Z" fill="#62c2c8"/>
+      <path d="M-193-29V-18M-193-8V5M-192 16V27" stroke="#9be0d4" stroke-width="6"/>
+      <path d="M-172-63Q-191-2-172 63L-128 73V-73Z" fill="#fa6552"/>
+      <path d="M-163-55Q-168-37-168-23" fill="none" stroke="#ffc894" stroke-width="6"/>
+    </g>
+    <g id="lower-fin" aria-label="Lower fin" data-part="">
+      <path d="M-151 43L-260 157Q-266 167-249 167Q-128 159-14 59Z" fill="url(#coral)"/>
+      <path d="M-240 158Q-148 140-80 67L-47 75Q-144 149-240 158" fill="#b3294c" stroke="none"/>
+      <path d="M-226 143L-174 97" stroke="#ffc28d" stroke-width="5"/>
+    </g>
+    <g id="hull" aria-label="Hull" data-part="">
+      <path d="M-138-76C-23-119 152-106 275-10Q287 0 275 10C142 109-20 116-138 76Q-176 0-138-76Z" fill="url(#ivory)"/>
+      <path d="M-149 39Q22 105 275-3L278 5Q70 154-138 74Z" fill="#77b6c4" stroke="none"/>
+      <path d="M-141 64Q85 121 275 4C168 94-18 115-138 76Z" fill="#407899" stroke="none"/>
+      <path d="M-138-76C-23-119 152-106 275-10Q287 0 275 10C142 109-20 116-138 76Q-176 0-138-76Z" fill="none"/>
+      <path d="M-96-87Q-127-16-94 86L-74 89Q-108-6-76-92Z" fill="#f85d49" stroke="none"/>
+      <path d="M-60-94Q-90-26-57 92" fill="none" stroke="#ed805f" stroke-width="4"/>
+      <path d="M-120-65Q-139-15-133 17" fill="none" stroke="#fffefa" stroke-width="10"/>
+      <path d="M-26-77Q42-88 105-69" fill="none" stroke="#ffffff" stroke-width="10"/>
+      <path d="M139-78Q109-10 140 75" fill="none" stroke="#ae7f6f" stroke-width="2.5"/>
+      <path d="M155-72Q124 5 163 65Q228 43 275 10Q288 0 275-10Q218-53 155-72Z" fill="url(#coral)"/>
+      <path d="M150 37Q227 23 279-2Q283 3 274 9Q220 48 164 62Q154 50 150 37" fill="#bb3350" stroke="none"/>
+      <path d="M166-54Q213-39 248-14" fill="none" stroke="#ffc48d" stroke-width="7"/>
+      <path d="M278 0H342" stroke="#fee2b0" stroke-width="4"/>
+      <circle cx="344" cy="0" r="8" fill="#ff784c" stroke="#fff1c9" stroke-width="3"/>
+      <path d="M-28-35H-5M-28-23H-5M-28-11H-5" stroke="#446580" stroke-width="6"/>
+      <path d="M-122-30h.1M-126-12h.1M-126 6h.1M-123 23h.1M112-51h.1M112 48h.1" stroke-width="5"/>
+    </g>
+    <g id="window" aria-label="Cockpit window" transform="translate(63 -8)" data-part="">
+      <circle r="59" fill="#284865"/>
+      <circle cy="-4" r="56" fill="#97c2c8"/>
+      <circle cy="-4" r="44" fill="url(#port)" stroke-width="6"/>
+      <path d="M-38-12Q-35-38-3-43Q-22-36-29-10Z" fill="#e1fff0" stroke="none"/>
+      <path d="M-30 16L16-36M-17 27L29-27" stroke="#ddffed" opacity=".6" stroke-width="5"/>
+      <path d="M-23 29Q21 36 35-20Q49 17 8 36Q-10 39-23 29" fill="#24508a" stroke="none"/>
+      <path d="M-1-54h1M-1 46h1M-51-4h1M49-4h1" stroke-width="5"/>
+    </g>
+    <g id="wing" aria-label="Side wing" data-part="">
+      <path d="M-250 46Q-131 14-26 9Q29 12 21 34Q19 49-22 56Q-142 64-250 55Q-267 51-250 46Z" fill="url(#coral)"/>
+      <path d="M-238 50Q-85 50 19 29Q31 50-22 54Q-150 63-238 52Z" fill="#c63b50" stroke="none"/>
+      <path d="M-115 33Q-64 22-24 21" stroke="#ffd7a4" stroke-width="5" fill="none"/>
+    </g>
+  </g>
+</svg>
