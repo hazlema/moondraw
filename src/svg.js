@@ -7,6 +7,7 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;',
 export const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
 export const round = (n, precision = 4) => +Number(n).toFixed(precision)
 export const numbers = s => (s || '').trim().split(/[\s,]+/).map(Number)
+export const refId = value => value?.match(/^url\(\s*['"]?#([\w.:-]+)/)?.[1]
 export const list = (parent) => [...parent.children].filter(el => drawable.includes(el.localName))
 export const nameOf = el => el.getAttribute('aria-label') || el.querySelector(':scope > title')?.textContent ||
   ({g:'Group', rect:'Rectangle', ellipse:'Ellipse', circle:'Circle', path:'Curve', image:'Image', text: el.textContent.slice(0,30), use:'Instance'})[el.localName] || el.localName
@@ -50,10 +51,14 @@ export function setMatrix(node, m) {
   else node.setAttribute('transform', matrixString(m))
 }
 export function moveTo(el, parent, root, before = null) {
-  const m = matrix(parent,root).inverse().multiply(matrix(el,root))
   // Changing groups should preserve appearance as well as position. Make
   // inherited paint explicit only when the destination would change it.
   if (parent!==el.parentNode) {
+    // SVGTransformList reads the original transforms at reduced precision.
+    // Leave them intact when the two parents share a coordinate system.
+    const from=matrix(el.parentElement,root), to=matrix(parent,root)
+    if (['a','b','c','d','e','f'].some(k=>from[k]!==to[k]))
+      setMatrix(el,to.inverse().multiply(from).multiply(localMatrix(el)))
     const defaults={fill:'#000000',stroke:'none','stroke-width':'1','fill-rule':'nonzero',
       'stroke-linejoin':'miter','stroke-linecap':'butt','fill-opacity':'1','stroke-opacity':'1',
       'font-size':'16','font-family':'serif','font-weight':'normal','color':'#000000'}
@@ -63,7 +68,6 @@ export function moveTo(el, parent, root, before = null) {
       if (inherited(parent,key,fallback)!==value) el.setAttribute(key,value)
     }
   }
-  setMatrix(el, m)
   parent.insertBefore(el,before)
 }
 export const pt = (x,y) => ({x,y})

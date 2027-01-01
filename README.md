@@ -23,6 +23,36 @@ Each page has its own editable SVG, zoom, selection, guides, undo history, promp
 
 Start a request, switch tabs and draw or start another request there. An hourglass marks a running job. A green sparkle marks a reply ready for review. Return to its tab and click **Review edit**. Choose **Review later** to put a preview aside. A failed request marks its tab and leaves the prompt available to retry. Closing a busy page asks before canceling its request.
 
+### Place an SVG or convert a picture
+
+Choose **File → Place SVG or image** or the picture tool on the left. An SVG goes straight onto the current page as an editable group. A picture opens a preview. For a tracing reference, choose **Place as image** to embed it locally.
+
+1. Optionally add **Guidance**, such as “Remove the background and keep the planet and rings on separate layers.” Leave it blank for a faithful redraw.
+2. Choose **Convert to SVG**. The selected provider receives a PNG of the picture, the conversion instructions and your guidance. Your existing artwork, selection and filename stay local. You can work on another page and return to **Review SVG**.
+3. Compare **In drawing**, **Source image** and **SVG only**. **Edit guidance** lets you try again with the same file. **Place SVG** adds one editable group. **Ctrl+Z** removes it in one step.
+
+With **Copy & paste** or a text-only model, copy the prompt and attach **Source PNG** to an image-capable model yourself. Paste the reply or load its SVG, then choose **Preview**. MoonDraw sends nothing automatically in this mode.
+
+Place remembers the original group or **Draw inside** layer while you work. If that layer is deleted or locked, the preview offers to add the group to the page instead. If the conversion fails, **Retry conversion** brings back the picture and guidance for another attempt.
+
+### Solid and gradient fills
+
+Select a shape and click the **Fill** swatch in Appearance or the left toolbar. The popup opens on the current fill type. In **Solid**, pick a color or choose **No paint** to apply it immediately.
+
+Switch to **Gradient** to preview a horizontal, vertical or radial fill. Click a node below the preview to change its color and opacity. The checkerboard shows transparency. You can switch to **Solid** and back without losing your gradient draft while the popup is open.
+
+- **Add node** inserts a node at 50% and samples the gradient there. Drag it along the strip or enter a **Position**. The arrows beside the node count let you select overlapping nodes.
+- Click the trash icon or press **Delete** on a node to remove it. At least two nodes remain.
+- **Apply gradient** commits the preview as one undoable edit. **Esc** cancels. Reopen the fill to edit the nodes again, including in imported SVGs.
+
+### Effects
+
+In **Effects**, check any combination of **Drop shadow**, **Glow** and **Blur**. Click an enabled effect’s name to edit its settings below the list. Uncheck it to compare the drawing with and without that effect. Checking it again restores its settings, even after saving and reopening the SVG.
+
+Shift-click objects or groups to edit them together. A dash in a checkbox means only some layers use that effect. Click it to enable the effect on the remaining layers. A dash in a number field or a split color swatch means the settings vary. Changing one setting leaves the others intact.
+
+MoonDraw applies the checked effects in list order, after any imported SVG filter. **Clear all** removes the selected layers’ filters and remembered settings. **Ctrl+Z** undoes each change across the selection in one step.
+
 ### Shape controls
 
 Press **S** and drag a star. Set **Points** to **8** for an octo-star. Lower **Inner radius** for longer spikes or raise it for shallower notches. You can type a percentage, or drag the slider on wider screens. A single undo reverses the whole drag.
@@ -39,24 +69,37 @@ Use **Move** (**V**) to select a shape and bring its settings back to the top ba
 
 With nothing selected, the Star, Polygon and Rectangle controls set the next shape's defaults. Moving, resizing and rotating preserve the shape controls. Editing individual nodes or choosing **Path → Object to path** turns the shape into a freeform curve.
 
-### Two drop targets
+### Group, reorder and mask layers
+
+Select layers at the same level and press **Ctrl+G** to group them. **Ctrl+Shift+G** ungroups an ordinary group. To add a layer to an existing group, drag it onto the middle of the group's row. Layers that were below the group stay behind its artwork.
+
+Double-click a group on the canvas to edit its children. Select the folder in Layers or press **Esc** to move the group as a unit again.
 
 | Drop a layer onto… | What happens |
 | --- | --- |
-| The middle of a shape's **name** | The dropped art becomes a child clipped to the visible shape. |
-| The **thumbnail** | The dropped art's opacity masks the destination. The mask is editable under the parent. |
-| The upper or lower edge of a row | The layer moves above or below its neighbor. |
-| A normal group name | The layer joins the group. To use the group's silhouette, select the group and press **D**. |
+| The upper or lower edge of any row, including the thumbnail | Move above or below that layer. |
+| A group folder's **name or thumbnail** | Move into the group. The layer remains visible beyond the group's edges. |
+| A shape's **name or thumbnail** | The destination shape stays in place and clips the dropped artwork to its outline. |
+| The active **Draw inside** row | Clip to the selected shape or group silhouette. |
+| A shape or group **thumbnail** while holding **Shift** | Use the dragged layer as a mask for the destination. |
+| The middle of a **Mask** or **Clip** row or its outline | Add to the existing masked or clipped contents. |
 | Empty space below the layers | The layer moves to the top level. Pulling the outline out releases its contents. |
 
-On a touch screen, start the drag on the thumbnail. On a narrow screen, open the side panel with the button at the top right. **Object** also offers both clipping and masking commands.
+To clip to a whole group, select its folder, press **D** and drop a layer onto the highlighted row. This also works for an existing child, which clips to the rest of the group. **Esc** finishes Draw inside.
+
+With **Move** (**V**), a clipped layer keeps its full selection box. Drag the empty box to bring hidden artwork back into view. If you deselected it, pick the child again in Layers.
+
+To mask with a selection, put the mask above the target, select both, then choose **Object → Use top layer as mask**. Click the **Mask** or **Clip** badge in Layers to release that mask or clip. **Ctrl+Z** reverses the release.
+
+On a touch screen, start the drag on the thumbnail. On a narrow screen, open the side panel with the button at the top right.
 
 ## Grids, snapping and paths
 
 - Use the grid button or **'** to toggle the overlay. Open its arrow for automatic or fixed spacing, square, rectangular or isometric layouts, divisions, angle, origin and line colors. Drag a ruler onto the page for a guide. Drag the guide back to remove it.
 - Open the magnet's arrow for presets, tolerance in screen pixels and individual targets. Look for alignment lines, node markers and equal-spacing measurements. Hold **Alt** to bypass snapping. **%** toggles snapping.
 - **Shift-click** adds to a selection. Double-click to enter a group or edit a path. **Ctrl-click** goes directly to the underlying part. **F2** renames a layer.
-- **A** edits nodes. Double-click anywhere on a segment to add a node halfway along it, even on curves. The new node is selected so you can drag it or press **Delete** to remove it. With the pen, drag to create handles. Click the first point to close a path or press **Enter** to finish an open path.
+- Select a shape and press **A** to edit its nodes. Drag a box from inside or outside the shape to select nodes. **Shift-drag** adds to the selection and **Shift-click** toggles one node. Drag a selected node or use the arrow keys to move the selection together. **Ctrl+A** selects all nodes on the active path, **Esc** clears the node selection and **V** returns to object selection.
+- Double-click anywhere on a segment in Node mode to add a node halfway along it, even on curves. The new node is selected so you can drag it or press **Delete** to remove it. With the pen, drag to create handles. Click the first point to close a path or press **Enter** to finish an open path.
 - **Path** contains Union, Difference, Intersection, Exclusion, Division, Cut path, Combine, Break apart and Object to path. Choose shapes at the same level in Layers. The top shape cuts the lower one, regardless of selection order. For an open Division, run the cutting path across the shape from edge to edge.
 - Scroll to zoom around the pointer. Pan with **Space** and drag, the middle mouse button, or **H**. Two fingers pan and zoom together. **0** fits the page, **1** sets actual size, **2** fits the selection, **Tab** toggles panels, and **?** shows shortcuts.
 
@@ -99,7 +142,8 @@ The bridge listens on loopback, checks the host and origin, and runs each CLI in
 
 ## File behavior
 
-- **File → Open SVG** opens a new page in standalone MoonDraw. **Place image** or **Shift-drop** adds an SVG or embeds a PNG, JPEG, GIF or WebP reference. Pasting an image or SVG works on the canvas.
+- **File → Open SVG** or dropping an SVG opens a new page in standalone MoonDraw. **Shift-drop** places it at the pointer. Pasting an SVG adds it to the current drawing.
+- Dropping or pasting a picture opens the same preview as **Place SVG or image**. Placement uses the drop point or the center of the page. MoonDraw accepts PNG, JPEG, GIF, WebP and other pictures the browser can decode. Conversion uses a still PNG of up to one megapixel and 1,536 pixels on its longest side. Embedded PNG, JPEG, GIF and WebP references keep the original file data.
 - **Save SVG** downloads the editable document. **Export** can save the page or just the selection as SVG or 1×–4× PNG. The white page is a viewing background. Use **View → Transparency grid** to see transparent areas, or choose the white background option for PNG.
 - The standalone app tries to recover all open pages, the active tab and preferences from browser storage, including older single-drawing drafts. Browser limits and private browsing can prevent recovery, especially with large photographs. Save a file for durable storage. Undo history, ruler guides, prompts, pending requests and replies are session-only.
 - This first build supports static SVG primitives, groups, text, local paint references, masks and a subset of filters including editable blur, glow and shadow. Stylesheets, nested SVG viewports, scripts, animation and external resources are unsupported. Some unsupported attributes are stripped. Keep original source files when importing complex artwork.

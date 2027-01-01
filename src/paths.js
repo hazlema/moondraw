@@ -1,6 +1,6 @@
 // Paper is a calculator here. Its objects are transient and never own the scene.
 import paper from 'paper/dist/paper-core.js'
-import {svg,attrs,matrix,isShape,inOrder,inherited,round,rect,pointsBox,corners,list,hidden,frameType,frameBase} from './svg.js'
+import {svg,attrs,matrix,isShape,inOrder,inherited,round,rect,pointsBox,corners,list,hidden,frameType,frameBase,refId} from './svg.js'
 
 paper.setup([1,1])
 paper.settings.insertItems = false
@@ -56,13 +56,18 @@ export function bounds(el,root,painted=false) {
   // A crop must include ink, including horizontal/vertical open paths.
   const stroke=el.localName!=='g' && inherited(el,'stroke','none')!=='none'
   const half=stroke ? (parseFloat(inherited(el,'stroke-width',1)) || 0)/2 : 0
-  const filter=el.getAttribute('filter')?.match(/#([\w.:-]+)/)?.[1]
-  const blur=filter && root.getElementById(filter)?.querySelector('feGaussianBlur,feDropShadow')
-  const spread=blur ? (parseFloat(blur.getAttribute('stdDeviation')) || 0)*3 : 0
-  const dx=blur ? parseFloat(blur.getAttribute('dx')) || 0 : 0
-  const dy=blur ? parseFloat(blur.getAttribute('dy')) || 0 : 0
-  const extraX=(half+spread)*Math.hypot(m.a,m.c)+Math.abs(dx*m.a+dy*m.c)
-  const extraY=(half+spread)*Math.hypot(m.b,m.d)+Math.abs(dx*m.b+dy*m.d)
+  const id=refId(el.getAttribute('filter'))
+  const filter=id && root.getElementById(id)
+  let spread=half,offsetX=0,offsetY=0
+  // A later effect can extend ink from an earlier one beyond its own bounds.
+  for (const part of filter?.querySelectorAll('feGaussianBlur,feDropShadow,feOffset') || []) {
+    spread+=(parseFloat(part.getAttribute('stdDeviation')) || 0)*3
+    const dx=parseFloat(part.getAttribute('dx')) || 0,dy=parseFloat(part.getAttribute('dy')) || 0
+    offsetX+=Math.abs(dx*m.a+dy*m.c)
+    offsetY+=Math.abs(dx*m.b+dy*m.d)
+  }
+  const extraX=spread*Math.hypot(m.a,m.c)+offsetX
+  const extraY=spread*Math.hypot(m.b,m.d)+offsetY
   return rect(b.x-extraX,b.y-extraY,b.w+2*extraX,b.h+2*extraY)
 }
 export function unionBox(nodes,root,painted=false) {
@@ -195,9 +200,17 @@ export function editGeometry(el) {
 export function nearest(geo,p) {
   return geo.getNearestLocation(point(p))
 }
-export function changePoint(geo, index, pos, handle, p, independent) {
-  const segment=geo.children[index].segments[pos]
-  if (!handle) segment.point=point(p)
+export function movePoints(geo,indices,delta) {
+  if (!Number.isFinite(delta.x+delta.y)) throw Error('Cannot move nodes on a shape scaled to zero.')
+  const shift=point(delta)
+  for (const [i,j] of indices) {
+    const segment=geo.children[i].segments[j]
+    segment.point=segment.point.add(shift)
+  }
+}
+export function changePoint(geo,{i,j,handle},p,independent,indices) {
+  const segment=geo.children[i].segments[j]
+  if (!handle) movePoints(geo,indices,point(p).subtract(segment.point))
   else {
     segment[handle]=point(p).subtract(segment.point)
     if (!independent) {

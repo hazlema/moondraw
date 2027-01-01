@@ -1,4 +1,4 @@
-import {esc, pt, matrix, matrixString, frameType, frameBase, isShape, round, nameOf, contents} from './svg.js'
+import {esc, pt, matrix, matrixString, frameType, frameBase, isShape, round, nameOf, contents, clamp} from './svg.js'
 import {editGeometry,bounds} from './paths.js'
 import {liveEdge} from './layers.js'
 
@@ -70,24 +70,26 @@ export const overlayMethods={
     const m=matrix(el,this.art)
     const at=p=>this.screen(m.transformPoint(pt(p.x,p.y)))
     const geo=this.drag?.geometry || editGeometry(el)
+    const selectedNodes=new Set((this.drag?.nodePreview || this.nodeSelection).map(([i,j])=>i+':'+j))
     let str=this.objectOutline(el)
     const markers=[]
     geo.children.forEach((path,i)=>path.segments.forEach((seg,j)=>{
       const p=at(seg.point)
-      const selected=this.nodeIndex?.[0]===i && this.nodeIndex[1]===j
+      const selected=selectedNodes.has(i+':'+j)
       if (selected || path.segments.length<=12) for (const handle of ['handleIn','handleOut']) {
         if (seg[handle].length===0) continue
         const h=at(seg.point.add(seg[handle]))
         str+=line(p,h,blue)+dot(h,3.4,light,'#4268bf')
-        this.handles.push({...h,kind:'node',i,j,handle,cursor:'crosshair'})
+        this.handles.push({...h,kind:'node',i,j,selected,handle,cursor:'crosshair'})
       }
-      markers.push(square(p,3.6,selected?blue:light,selected?'#fff':'#3964c8'))
-      this.handles.push({...p,kind:'node',i,j,cursor:'move'})
+      markers.push(square(p,selected?4.4:3.6,selected?'#2864e8':light,selected?'#fff':'#3964c8'))
+      this.handles.push({...p,kind:'node',i,j,selected,cursor:'move'})
     }))
     return str+markers.join('')
   },
   renderOverlay() {
     this.handles=[]
+    this.clippedBox=null
     let str=''
     const nodes=this.selected()
     const d=this.drag
@@ -104,6 +106,8 @@ export const overlayMethods={
       try {str+=this.nodeSVG(nodes[0])} catch {}
     } else if (nodes.length && ['select','node','text'].includes(mode) && !this.pen) {
       const b=this.screenBox(this.box(nodes))
+      if (mode==='select' && nodes.length===1 && nodes[0].closest('[data-md-frame],[clip-path],[mask]') && this.canEdit(nodes))
+        this.clippedBox=b
       if (nodes.length>1) for (const el of nodes) str+=this.objectOutline(el,'#84b9ff97')
       str+=box(b,blue)
       if (!d || ['size','rotate'].includes(d.kind)) {
@@ -123,6 +127,13 @@ export const overlayMethods={
       }
     }
     if (d?.kind==='marquee' && d.area) str+=box(this.screenBox(d.area),blue,'#6599ff24')
+    if (d?.nodePreview) {
+      const b=this.screenBox(d.area),count=d.nodePreview.length
+      str=box(b,blue,'#6599ff24','4 3')+str
+      const x=clamp(b.cx,this.rulerSize()+44,this.view.clientWidth-44)
+      const y=b.b+30<this.view.clientHeight?b.b+18:Math.max(this.rulerSize()+14,b.y-18)
+      str+=label(x,y,count+(count===1?' node':' nodes'),'#2958ac')
+    }
     if (d?.preview) {
       str+=this.previewSVG(d)
       if (d.area) {

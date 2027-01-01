@@ -1,4 +1,4 @@
-import {svg,xml,esc,attrs,artBox,parseArt,remap,nameOf,safeName,round,pt,setMatrix,isRaster,maxSVG} from './svg.js'
+import {svg,xml,esc,attrs,artBox,parseArt,nameOf,safeName,round} from './svg.js'
 import {tools} from './shell.js'
 
 export const imageData=blob=>new Promise((resolve,reject)=>{
@@ -102,38 +102,6 @@ export const fileMethods={
     if (this.current===this.saved) return next()
     this.modal('Replace this drawing?',`<p>${esc(this.title)} has unsaved changes. Save an SVG first if you want to keep this version.</p>`,'Replace',next)
   },
-  async readFile(file,mode,at=this.page && pt(this.page.cx,this.page.cy)) {
-    const epoch=this.epoch
-    try {
-      const vector=/\.svg$/i.test(file.name) || file.type==='image/svg+xml'
-      if (file.size>(vector?maxSVG:16000000)) throw Error(vector?'Use an SVG under 24 MB.':'Use a picture under 16 MB.')
-      if (vector) {
-        const text=await file.text()
-        if (this.dead || this.epoch!==epoch) return
-        const source=parseArt(text)
-        if (mode!=='place') return this.openDrawing(text,{name:file.name})
-        const vb=artBox(source)
-        remap(source,()=>this.fresh())
-        const g=svg('g',{'aria-label':safeName(file.name)})
-        for (const {name,value} of source.attributes) if (!['width','height','viewBox','id','aria-label','preserveAspectRatio'].includes(name)) g.setAttribute(name,value)
-        g.append(...source.children)
-        const s=Math.min(1,this.page.w*.75/vb.w,this.page.h*.75/vb.h)
-        setMatrix(g,new DOMMatrix().translate(at.x,at.y).scale(s).translate(-vb.cx,-vb.cy))
-        this.add(g,'Place SVG')
-      } else {
-        const data=await imageData(file)
-        if (!isRaster(data)) throw Error('Use an SVG or a PNG, JPEG, WebP or GIF picture.')
-        const img=new Image()
-        img.src=data
-        await img.decode()
-        if (this.dead || this.epoch!==epoch) return
-        const s=Math.min(1,this.page.w*.7/img.width,this.page.h*.7/img.height)
-        const width=img.width*s, height=img.height*s
-        this.add(svg('image',{x:at.x-width/2,y:at.y-height/2,width,height,href:data,'aria-label':file.name||'Image'}),'Place image')
-      }
-      this.switchTool('select')
-    } catch (err) {this.notice(err.message)}
-  },
   documentDialog(fresh) {
     const start=()=>{
       this.modal(fresh?'New drawing':'Document settings',`
@@ -209,13 +177,17 @@ export const fileMethods={
     if (kind==='guide') return this.modal('Drawing together',`<p>Select a sketch, photo composition or a single part and describe the change below the canvas. With nothing selected, your description creates new artwork.</p>
       <p>Try “Turn these shapes into a spaceship” or “Crack the glass, keeping the frame intact.”</p>
       <p>MoonDraw includes only your selection and the definitions it needs. Check the preview before applying. Changes to the requested part require a fresh request.</p>
+      <p>To turn a picture into editable shapes, choose File → Place SVG or image. Add optional guidance and choose Convert to SVG. Compare the result with the source before placing it. Use Place as image for a reference instead.</p>
       ${this.options.standalone?'<p>Choose Agent settings in the sparkle menu to pick a provider. Use + to work on another page while a request runs. When the tab shows a green sparkle, return to it and choose Review edit.</p>':''}
       <p>Copy the prompt to your own model and paste the resulting SVG, or connect the local agent. Applying a reply takes one undo step.</p>`)
     const groups=[
       ['Draw',Object.values(tools).map(([,name,key])=>[name,key])],
       ['Select & navigate',[['Select inside a group','Ctrl + click'],['Add to selection','Shift + click'],['Enter group or edit path','Double-click'],['Edit a layer name','F2'],['Pan','Space + drag'],['Zoom','Scroll'],['Fit canvas / selection','0 / 2'],['Toggle grid',"′"],['Ignore snapping','Hold Alt'],['Place a guide','Drag from ruler']]],
-      ['Edit',[['Undo / redo','Ctrl + Z / Shift + Z'],['Group / ungroup','Ctrl + G / Shift + G'],['Duplicate','Ctrl + D'],['Draw inside / finish','D / Esc'],['Add a midpoint in Node mode','Double-click segment'],['Finish an open path','Enter'],['Ask agent','Ctrl + K'],['Save SVG','Ctrl + S']]]
+      ['Nodes',[['Select nodes','Drag a box'],['Add to selection','Shift + drag'],['Toggle one node','Shift + click'],['Select all nodes on the path','Ctrl + A'],['Clear node selection','Esc'],['Add a midpoint','Double-click segment']]],
+      ['Edit',[['Undo / redo','Ctrl + Z / Shift + Z'],['Group / ungroup','Ctrl + G / Shift + G'],['Duplicate','Ctrl + D'],['Draw inside / finish','D / Esc'],['Finish an open path','Enter'],['Ask agent','Ctrl + K'],['Save SVG','Ctrl + S']]]
     ]
-    this.modal('Tools & shortcuts',`<p>Drag a layer onto a shape’s name to clip it inside. Drop it on a thumbnail to use it as a mask. Move it out or choose Object → Release mask.</p>`+groups.map(([name,items])=>'<h3>'+name+'</h3>'+items.map(([label,key])=>`<div class="keyrow"><span>${label}</span><kbd>${key}</kbd></div>`).join('')).join(''),'Done',null,true)
+    this.modal('Tools & shortcuts',`<p>Drop on a folder to group layers or on a shape to clip inside. The name and thumbnail work the same way. Drop on the top or bottom edge of a row to reorder.</p>
+      <p>To clip to a whole group, select the folder, press D and drop the layer on it. Drag the selection box to move clipped artwork back into view.</p>
+      <p>To use the dragged layer as a mask, hold Shift while dropping on a thumbnail. Click the Mask or Clip badge to release it.</p>`+groups.map(([name,items])=>'<h3>'+name+'</h3>'+items.map(([label,key])=>`<div class="keyrow"><span>${label}</span><kbd>${key}</kbd></div>`).join('')).join(''),'Done',null,true)
   }
 }

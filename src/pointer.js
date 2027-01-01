@@ -1,5 +1,5 @@
 import {svg,pt,clamp,round,distance,offset,pointsBox,list,contents,frameType,drawable,matrix,inherited,isShape} from './svg.js'
-import {pathData,asPath,asData,editGeometry,changePoint,removePoint,simplePath,penData,baked,nearest,bounds} from './paths.js'
+import {pathData,asPath,asData,editGeometry,changePoint,movePoints,removePoint,simplePath,penData,baked,nearest,bounds} from './paths.js'
 import {radialAttrs} from './shapes.js'
 import {tools} from './shell.js'
 
@@ -32,6 +32,7 @@ export const pointerMethods={
     this.penTargets=null
     this.hints=[]
     if (d?.before && d.changed) this.restore(d.before)
+    else if (d?.kind==='node') this.nodeSelection=d.before.nodeSelection
     if (d?.kind==='guide') {this.guides=d.old;this.renderGrid()}
     if (this.art) this.renderOverlay()
   },
@@ -50,8 +51,31 @@ export const pointerMethods={
     }
     return el
   },
+  pointerTarget(e,pixel) {
+    const deep=e.ctrlKey || e.metaKey || this.tool==='node'
+    // Neither hidden contents nor the interior of an unfilled outline
+    // receive SVG pointer events. Keep both draggable when selected.
+    const b=this.clippedBox
+    if (b && !deep && !e.shiftKey && pixel.x>=b.x && pixel.x<=b.r && pixel.y>=b.y && pixel.y<=b.b)
+      return this.find(this.selection[0])
+    return this.hit(e.target,deep)
+  },
   handleAt(p,touch=false) {
-    return this.handles.find(h=>distance(h,p)<(touch?12:6.5))
+    let best, radius=touch?12:6.5
+    for (const h of this.handles) {
+      const d=distance(h,p)
+      // Anchors are drawn on top of coincident control handles.
+      if (d<radius || d===radius && best?.handle && !h.handle) {
+        best=h
+        radius=d
+      }
+    }
+    return best
+  },
+  nodePath() {
+    if (this.tool!=='node' || this.selection.length!==1) return null
+    const el=this.find(this.selection[0])
+    return isShape(el) && this.canEdit([el])?el:null
   },
   segmentAt(pixel) {
     if (this.selection.length!==1 || !this.handles.length) return null
@@ -169,7 +193,7 @@ export const pointerMethods={
       return
     }
     if (this.tool==='zoom') {this.zoom(e.altKey?.66667:1.5,pixel);return}
-    let target=this.hit(e.target,e.ctrlKey||e.metaKey||this.tool==='node')
+    const target=this.pointerTarget(e,pixel)
     if (this.tool==='pipette') {
       const hit=this.hit(e.target,true)
       if (hit) this.setStyle(this.paintTarget,inherited(hit,e.shiftKey?'stroke':'fill','#000000'))
@@ -178,17 +202,27 @@ export const pointerMethods={
     if (handle && ['select','node','text'].includes(this.tool) && this.canEdit()) {
       const els=this.selected()
       if (handle.kind==='node') {
-        const el=els[0]
-        this.nodeIndex=[handle.i,handle.j]
-        begin('node',{handle,el,geometry:editGeometry(el),before:this.snapshot(),targets:this.snapTargets(els)})
+        const el=els[0],index=[handle.i,handle.j],before=this.snapshot()
+        // Pressing a selected node starts a possible group drag. Only
+        // collapse or toggle the selection if the press ends as a click.
+        let clickSelection
+        if (!handle.selected) this.nodeSelection=e.shiftKey?[...this.nodeSelection,index]:[index]
+        else if (!handle.handle) clickSelection=e.shiftKey?
+          this.nodeSelection.filter(([i,j])=>i!==handle.i || j!==handle.j):[index]
+        begin('node',{handle,el,clickSelection,geometry:editGeometry(el),inverse:matrix(el,this.art).inverse(),before,targets:this.snapTargets(els)})
         this.renderOverlay()
       } else begin(handle.kind,{handle,box:this.box(),base:this.baselines(),before:this.snapshot(),targets:this.snapTargets(els)})
       return
     }
+    const path=this.nodePath()
+    if (path && this.handles.length) {
+      // Delay picking a different object until pointer-up. A box can start
+      // over the path's fill, another object or the empty canvas.
+      const anchors=this.handles.filter(h=>!h.handle)
+      begin('node-marquee',{target,anchors,add:e.shiftKey,geometry:editGeometry(path)})
+      return
+    }
     if (this.tool==='select' || this.tool==='node') {
-      // Thin and unpainted edges can fall just outside the browser's SVG hit area.
-      if (this.tool==='node' && !e.shiftKey && !e.ctrlKey && !e.metaKey && target?.id!==this.selection[0])
-        target=this.segmentAt(pixel)?.el || target
       if (target) {
         if (e.shiftKey || !this.selection.includes(target.id)) this.pick(target,e.shiftKey)
         if (this.selection.includes(target.id)) begin('move',{target,box:this.box(),base:this.baselines(),before:this.snapshot(),targets:this.snapTargets(this.selected())})
@@ -230,7 +264,7 @@ export const pointerMethods={
       const handle=this.handleAt(pixel)
       const guide=this.tool==='select' && this.guideAt(pixel)
       this.view.style.cursor=this.space?'grab':handle?.cursor || (guide ? guide.axis==='x'?'ew-resize':'ns-resize' : cursors[this.tool] || 'crosshair')
-      const hit=!handle && ['select','node'].includes(this.tool) && this.hit(e.target,e.ctrlKey||e.metaKey||this.tool==='node')
+      const hit=!handle && ['select','node'].includes(this.tool) && this.pointerTarget(e,pixel)
       if (this.pen?.length) {
         this.penCursor=this.snapPoint(p,this.penTargets,e.altKey)
         this.renderOverlay()
@@ -266,6 +300,12 @@ export const pointerMethods={
       this.transform(d.base,new DOMMatrix().translate(delta.x+snapped.dx,delta.y+snapped.dy))
     }
     if (d.kind==='marquee') d.area=pointsBox([d.p,p])
+    if (d.kind==='node-marquee') {
+      d.area=pointsBox([d.p,p])
+      const b=this.screenBox(d.area)
+      d.nodePreview=d.anchors.filter(h=>d.add && h.selected ||
+        h.x>=b.x && h.x<=b.r && h.y>=b.y && h.y<=b.b).map(h=>[h.i,h.j])
+    }
     if (d.kind==='size') {
       const {col,row}=d.handle,b=d.box
       const anchor=pt(col===0?b.r:b.x,row===0?b.b:b.y)
@@ -288,15 +328,16 @@ export const pointerMethods={
       this.transform(d.base,new DOMMatrix().translate(cx,cy).rotate(d.angle).translate(-cx,-cy))
     }
     if (d.kind==='node') {
+      const origin=this.world(d.handle)
+      const q=this.snapPoint(pt(origin.x+p.x-d.p.x,origin.y+p.y-d.p.y),d.targets,e.altKey)
+      const target=d.inverse.transformPoint(q)
+      if (!Number.isFinite(target.x+target.y)) return this.notice('Cannot move nodes on a shape scaled to zero.')
       if (d.el.localName!=='path') {
         const path=asPath(d.el,pathData(d.el))
         d.el.replaceWith(path)
         d.el=path
       }
-      const {i,j,handle}=d.handle
-      const q=this.snapPoint(p,d.targets,e.altKey)
-      const target=matrix(d.el,this.art).inverse().transformPoint(q)
-      changePoint(d.geometry,i,j,handle,target,e.altKey)
+      changePoint(d.geometry,d.handle,target,e.altKey,this.nodeSelection)
       d.el.setAttribute('d',asData(d.geometry))
     }
     if (d.kind==='pen') {
@@ -322,6 +363,16 @@ export const pointerMethods={
       if (!d.changed && d.old.length<=d.i || pixel.x<this.rulerSize() || pixel.y<this.rulerSize() ||
         pixel.x>this.view.clientWidth || pixel.y>this.view.clientHeight) this.guides.splice(d.i,1)
       this.renderGrid()
+    }
+    if (d.kind==='node' && !d.changed && d.clickSelection) this.nodeSelection=d.clickSelection
+    if (d.kind==='node-marquee') {
+      if (d.nodePreview) this.nodeSelection=d.nodePreview
+      else if (!d.add) {
+        // Keep thin and unpainted edges reachable for double-click insertion.
+        if (d.target && d.target.id!==this.selection[0] && (e.ctrlKey || e.metaKey || !this.segmentAt(d.start)))
+          this.select([d.target],false)
+        else this.nodeIndex=null
+      }
     }
     if (d.kind==='marquee') {
       if (d.area) {
@@ -428,31 +479,46 @@ export const pointerMethods={
       }
     } else if (isShape(el)) this.switchTool('node')
   },
-  deleteNode() {
-    const el=this.selected()[0]
-    const [i,j]=this.nodeIndex
-    this.edit('Delete node',()=>{
-      this.requireEdit([el])
+  editNodes(label,apply) {
+    const el=this.nodePath()
+    if (!el || !this.nodeIndex) return this.notice('Select a node first.')
+    this.edit(label,()=>{
       const geo=editGeometry(el)
-      const path=geo.children[i]
-      if (path.segments.length<3) {
-        if (geo.children.length<2) throw Error('A path needs at least two nodes.')
-        path.remove()
-      } else removePoint(path,j)
+      apply(geo,el)
       el.replaceWith(asPath(el,asData(geo)))
+    })
+  },
+  nudgeNodes(dx,dy) {
+    this.editNodes('Move nodes',(geo,el)=>{
+      const delta=matrix(el,this.art).inverse().transformPoint({x:dx,y:dy,w:0})
+      movePoints(geo,this.nodeSelection,delta)
+    })
+  },
+  deleteNode() {
+    this.editNodes(this.nodeSelection.length===1?'Delete node':'Delete nodes',geo=>{
+      const byPath=new Map()
+      for (const [i,j] of this.nodeSelection) {
+        const path=geo.children[i]
+        if (!byPath.has(path)) byPath.set(path,[])
+        byPath.get(path).push(j)
+      }
+      for (const [path,indices] of byPath) {
+        if (path.segments.length-indices.length<2) {
+          if (geo.children.length<2) throw Error('A path needs at least two nodes.')
+          path.remove()
+        } else for (const j of indices.sort((a,b)=>b-a)) removePoint(path,j)
+      }
       this.nodeIndex=null
     })
   },
   adjustNode(smooth) {
-    const el=this.selected()[0]
-    if (!this.nodeIndex || !el) return this.notice('Select a node first.')
-    this.edit(smooth?'Smooth node':'Corner node',()=>{
-      this.requireEdit([el])
-      const geo=editGeometry(el),[i,j]=this.nodeIndex
-      const segment=geo.children[i].segments[j]
-      if (smooth) segment.smooth({type:'catmull-rom'})
-      else segment.clearHandles()
-      el.replaceWith(asPath(el,asData(geo)))
+    const label=(smooth?'Smooth':'Corner')+(this.nodeSelection.length===1?' node':' nodes')
+    this.editNodes(label,geo=>{
+      for (const [i,j] of this.nodeSelection) {
+        const segment=geo.children[i].segments[j]
+        if (smooth) segment.smooth({type:'catmull-rom'})
+        else segment.clearHandles()
+      }
     })
   }
 }

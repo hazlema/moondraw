@@ -1,11 +1,13 @@
-import {svg,esc,round,clamp,defs,localMatrix,corners,pointsBox,nameOf,hidden,list,frameType,frameBase,insideFrame,isShape} from './svg.js'
+import {esc,round,clamp,refId,localMatrix,corners,pointsBox,nameOf,hidden,list,frameType,frameBase,insideFrame,isShape} from './svg.js'
 import {button,icon,tools,palette,alignments} from './shell.js'
-import {layerChildren,canContain} from './layers.js'
+import {layerChildren,canContain,clipTarget} from './layers.js'
 import {operations,bounds} from './paths.js'
 import {readShape,reshape} from './shapes.js'
 import {gridBasis,snapPresets,presetName,applyPreset} from './grid.js'
+import {readGradient,gradientCSS,gradientEditor} from './gradient.js'
+import {effectNames,effectAttrs,readEffects,changeEffect,hasSavedEffects} from './effects.js'
 
-export const numeral=(key,label,value,unit='',step=1,min=-1e6,max=1e6)=>`<label class="number"><span>${esc(label)}</span><input aria-label="${esc(label||key)}" type="number" min="${min}" max="${max}" step="${step}" data-field="${key}" value="${round(value,2)}"><em>${esc(unit)}</em></label>`
+export const numeral=(key,label,value,unit='',step=1,min=-1e6,max=1e6,title=label||key)=>`<label class="number"><span>${esc(label)}</span><input aria-label="${esc(title)}" type="number" min="${min}" max="${max}" step="${step}" data-field="${key}" ${value===null?'placeholder="—" aria-description="Mixed values" data-tip="Mixed values"':`value="${round(value,2)}"`}><em>${esc(unit)}</em></label>`
 export const optionList=(items,value)=>Object.entries(items).map(([key,label])=>`<option value="${esc(key)}" ${key===value?'selected':''}>${esc(label)}</option>`).join('')
 const plainColor=value=>typeof value==='string' && (value==='none' || CSS.supports('color',value))
 const normColor=value=> {
@@ -16,8 +18,7 @@ const normColor=value=> {
   return c.fillStyle
 }
 const colorOf=value=>/^#[a-f0-9]{6}$/i.test(normColor(value)) ? normColor(value) : '#9581fb'
-const stopColor=el=>el?.getAttribute('stop-color')||'#fff'
-const refId=v=>v?.match(/^url\(\s*['"]?#([\w.:-]+)/)?.[1]
+const commonValue=values=>values.every(v=>v===values[0])?values[0]:null
 const none='linear-gradient(135deg, white 45%,#ea4562 46% 54%,white 55%)'
 const check=(key,label,val)=>`<label class="check"><input type="checkbox" data-setting="${key}" ${val?'checked':''}>${esc(label)}</label>`
 const settingsField=(key,label,value,min,max,step=1,type='number')=>`<label class="field">${label}<input type="${type}" data-setting="${key}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`
@@ -36,6 +37,83 @@ const shapeControls={
   circle:dimension('r','Radius'),
   line:dimension('length','Length')+dimension('line-angle','Angle',-360,360,'°')
 }
+const effectSwatch=colors=>colors.length>1?`linear-gradient(135deg,${colors[0]} 50%,${colors[1]} 50%)`:colors[0]||''
+
+// Keep these controls mounted. Committing a number on blur must not remove
+// the checkbox or field that the user is in the middle of clicking.
+function mountEffectList(editor,wrap) {
+  const rows=Object.entries(effectNames).map(([type,name])=>`<div class="effect-row">
+    <label><input type="checkbox" value="${type}" aria-label="${name}"></label>
+    <button type="button" aria-label="${name}">${name}<span class="spacer"></span><i></i><small></small></button>
+  </div>`).join('')
+  wrap.innerHTML=`<div class="effect-list" role="group" aria-label="Layer effects">${rows}</div>
+    <div class="effect-settings" role="group"></div>
+    <div class="effect-footer"><span class="spacer"></span><button type="button" aria-label="Clear all effects">Clear all</button></div>`
+  const group=wrap.querySelector('.effect-list')
+  for (const line of group.children) {
+    const box=line.querySelector('input'),name=line.querySelector('button')
+    box.onchange=()=>{
+      if (box.checked) editor.effectType=box.value
+      if (!changeEffect(editor,box.value,{enabled:box.checked})) editor.renderEffects(wrap)
+    }
+    name.onclick=()=>{
+      if (!box.checked) return box.click()
+      editor.effectType=box.value
+      editor.renderEffects(wrap)
+    }
+  }
+  group.onkeydown=e=>{
+    const line=e.target.closest('.effect-row'),first=group.firstElementChild,last=group.lastElementChild
+    const next={ArrowUp:line.previousElementSibling||last,ArrowDown:line.nextElementSibling||first,Home:first,End:last}[e.key]
+    if (next) {
+      e.preventDefault()
+      const target=next.querySelector(e.target.localName)
+      target.focus()
+      if (target.localName==='button' && next.querySelector('input').checked) target.click()
+    } else if (e.key==='ArrowLeft' || e.key==='ArrowRight') {
+      e.preventDefault()
+      line.querySelector(e.key==='ArrowLeft'?'input':'button').focus()
+    } else if (e.key===' ' && e.target.localName==='button') {
+      e.preventDefault()
+      line.querySelector('input').click()
+    }
+  }
+  wrap.querySelector('.effect-footer button').onclick=()=>changeEffect(editor,null)
+  return group
+}
+
+function renderEffectFields(fields,current) {
+  fields.hidden=!current
+  const type=current?.type || ''
+  if (fields.dataset.type!==type) {
+    fields.dataset.type=type
+    fields.setAttribute('aria-label',current?current.name+' settings':'')
+    let html=current?`<div class="prop"><span>Radius</span>${numeral('blur','',0,'px',.1,.1,160,'Radius')}</div>`:''
+    if (current && type!=='blur') html+=`<div class="prop"><span>Color</span>
+      <label class="effect-color"><i><input type="color" aria-label="Effect color" data-field="effect-color"></i><span></span></label>
+      ${numeral('effect-alpha','',0,'%',1,0,100,'Effect opacity')}</div>`
+    if (type==='shadow') html+=`<div class="prop"><span>Offset</span>${numeral('effect-x','X',0,'px')}${numeral('effect-y','Y',0,'px')}</div>`
+    fields.innerHTML=html
+  }
+  if (!current) return
+  const {parts,colors}=current
+  for (const input of fields.querySelectorAll('input[type=number]')) {
+    const key=input.dataset.field,alpha=key==='effect-alpha'
+    const value=commonValue(parts.map(el=>Number(el.getAttribute(effectAttrs[key])??(alpha?1:0))*(alpha?100:1)))
+    input.value=value===null?'':round(value,2)
+    input.placeholder=value===null?'—':''
+    input.ariaDescription=value===null?'Mixed values':null
+  }
+  if (colors.length) {
+    const picker=fields.querySelector('.effect-color')
+    const input=picker.querySelector('input')
+    input.value=colors[0]
+    input.ariaDescription=colors.length>1?'Mixed colors':null
+    picker.querySelector('i').style.background=effectSwatch(colors)
+    picker.querySelector('span').textContent=colors.length>1?'Mixed':colors[0].toUpperCase()
+  }
+}
+
 function thumbnailViewBox(el) {
   let b
   if (frameType(el)) b=bounds(el,el.parentNode)
@@ -51,7 +129,12 @@ export const panelMethods={
   updateStatus() {
     const name=tools[this.tool]
     if (!name) return
-    this.$('.status').innerHTML=`<b>${esc(this.inside?'Draw inside':name[1])}</b>${esc(this.inside?'Draw within the shape. Press Esc to finish.':name[3])}`
+    if (this.tool==='node' && this.nodeSelection.length) {
+      const count=this.nodeSelection.length
+      this.$('.status').innerHTML=`<b>${count} ${count===1?'node':'nodes'} selected</b>Drag a selected node to move. Shift-click to toggle. Esc clears the selection.`
+      return
+    }
+    this.$('.status').innerHTML=`<b>${esc(this.inside?'Draw inside':name[1])}</b>${esc(this.inside?'Draw or drop layers inside. Press Esc to finish.':name[3])}`
   },
   refresh() {
     const focus=this.root.activeElement
@@ -198,14 +281,18 @@ export const panelMethods={
       const frame=frameType(el)
       const selected=this.selection.includes(el.id)
       const vb=thumbnailViewBox(el)
-      const mask=insideFrame(el)
-      const isEdge=mask && frameBase(mask)===el
+      const edge=frameType(clipTarget(el)) || (el.id===this.inside && 'clip')
+      const folder=!edge && el.localName==='g'
       const name=nameOf(el)
+      const thumbTip=edge?'Drop inside this '+edge:
+        (folder?'Move into folder.':'Clip inside this shape.')+' Shift-drop to use the dragged layer as a mask.'
+      const folderIcon=folder?`<span role="img" aria-label="Group folder" data-tip="${nodes.length?'Group folder. Select it and press D to clip inside.':'Empty group folder'}">${icon(open?'folder-open':'folder',14)}</span>`:''
       rows.push(`<div class="row${this.visible(el)?'':' dim'}${selected?' selected':''}${el.id===this.inside?' target':''}" data-layer="${esc(el.id)}" ${depth?'data-sub':''} style="--depth:${Math.min(depth,7)}" tabindex="0" role="treeitem" aria-selected="${selected}" aria-label="${esc(name)}" draggable="${!locked}">
        ${nodes.length ? button('expand',open?'chevron-down':'chevron-right',open?'Collapse':'Expand','class="arrow"','',14):'<span class="arrow"></span>'}
-       <div class="thumb" data-tip="Drop a layer here to use it as a mask">${vb?`<svg viewBox="${vb}" aria-hidden="true"><use href="#${esc(el.id)}"/></svg>`:icon('folder',15)}</div>
+       <div class="thumb" data-tip="${thumbTip}">${vb?`<svg viewBox="${vb}" aria-hidden="true"><use href="#${esc(el.id)}"/></svg>`:folderIcon}</div>
        <span class="layer-name">${esc(name)}</span>
-       ${frame || isEdge?icon(frame==='mask'||isEdge?'mask':'inside',14):''}
+       ${frame?button('release-frame',null,'Release '+frame,`class="frame-badge" ${this.canEdit([el])?'':'disabled'}`,frame==='mask'?'Mask':'Clip'):
+         edge?icon(edge==='mask'?'mask':'inside',14):vb?folderIcon:''}
        ${button('lock',locked?'lock':'lock-open',locked?'Unlock':'Lock',`class="flag ${locked?'':'unlocked'}"`,'',14)}
        ${button('visible',hidden(el)?'eye-off':'eye',hidden(el)?'Show':'Hide','class="flag"','',15)}
       </div>`)
@@ -222,11 +309,8 @@ export const panelMethods={
   },
   paintCSS(value) {
     if (value==='none') return none
-    const def=this.find(refId(value))
-    if (def) {
-      const stops=[...def.querySelectorAll('stop')].map(stopColor).filter(plainColor)
-      if (stops.length>1) return 'linear-gradient(130deg,'+stops.join(',')+')'
-    }
+    const gradient=readGradient(this.find(refId(value)),this.art)
+    if (gradient) return gradientCSS(gradient) || '#9899a2'
     return plainColor(value)?value:'#9899a2'
   },
   swatches(target) {
@@ -235,9 +319,8 @@ export const panelMethods={
   },
   renderInspector() {
     const wrap=this.$('.inspector')
-    const current=this.displayStyle()
-    const el=this.selected()[0]
     if (this.property==='style') {
+      const current=this.displayStyle()
       const chip=k=>{
         const val=current[k]
         const name=val==='none'?'None':refId(val)?'Gradient':(normColor(val)||val).toUpperCase()
@@ -259,43 +342,44 @@ export const panelMethods={
       <div>${button('ratio',this.ratio?'link':'unlink','Lock proportions',`aria-pressed="${this.ratio}"`)}${button('flip-x','flip-horizontal-2','Flip horizontally')}${button('flip-y','flip-vertical-2','Flip vertically')}</div></div>
       <div class="subhead">Align to ${this.selection.length===1?'page':'selection'}</div>
       <div class="line">${alignments.map(([key,name,glyph])=>button('align-'+key,'align-'+glyph,name)).join('')}</div>`
-    } else this.renderEffects(wrap,el)
+    } else this.renderEffects(wrap)
   },
-  renderEffects(wrap,el) {
-    if (this.selection.length!==1) {
-      wrap.innerHTML='<p class="empty">Select one object or group to add an effect.</p>'
+  renderEffects(wrap) {
+    const nodes=this.selected()
+    if (!nodes.length) {
+      wrap.innerHTML='<p class="empty">Select objects or groups to add an effect.</p>'
       return
     }
-    const effect=this.find(refId(el.getAttribute('filter')))
-    const type=effect?.getAttribute('data-md-effect') || (effect?'custom':'none')
-    const blur=effect?.querySelector('feGaussianBlur,feDropShadow')
-    const choices={none:'No effect',shadow:'Drop shadow',glow:'Glow',blur:'Blur'}
-    if (type==='custom') choices.custom='Imported effect'
-    const prop=(name,key,v,lo,hi)=>`<div class="prop"><span>${name}</span>${numeral(key,'',v,'px',1,lo,hi)}</div>`
-    wrap.innerHTML=`<div class="prop"><span>Effect</span><select aria-label="Effect" data-field="effect">${optionList(choices,type)}</select></div>`+
-      (blur && type!=='custom' ? prop('Radius','blur',+blur.getAttribute('stdDeviation'),.1,160)+
-      (type!=='blur'?`<label class="prop"><span>Color</span><input type="color" data-field="effect-color" value="${colorOf(blur.getAttribute('flood-color'))}">${numeral('effect-alpha','',Number(blur.getAttribute('flood-opacity')||1)*100,'%',1,0,100)}</label>`:'')+
-      (type==='shadow'?`<div class="fields">${numeral('effect-x','X',+blur.getAttribute('dx'),'px')}${numeral('effect-y','Y',+blur.getAttribute('dy'),'px')}</div>`:''):'')
-  },
-  updateEffect(key,v) {
-    this.edit('Change effect',()=>{
-      this.requireEdit()
-      const el=this.selected()[0]
-      const old=this.find(refId(el.getAttribute('filter')))
-      if (key==='effect' && v==='none') {el.removeAttribute('filter');return}
-      const effect=key==='effect'?svg('filter',{'data-md-effect':v,x:'-100%',y:'-100%',width:'300%',height:'300%','color-interpolation-filters':'sRGB'},
-        v==='blur'?svg('feGaussianBlur',{stdDeviation:4}):svg('feDropShadow',{
-          dx:v==='shadow'?5:0,dy:v==='shadow'?9:0,stdDeviation:v==='shadow'?6:14,'flood-color':v==='glow'?'#ffb347':'#101328','flood-opacity':v==='glow'?1:.58
-        })):old.cloneNode(true)
-      effect.id=this.fresh()
-      if (key!=='effect') {
-        const k=({'effect-color':'flood-color','effect-alpha':'flood-opacity','effect-x':'dx','effect-y':'dy',blur:'stdDeviation'})[key]
-        effect.firstElementChild.setAttribute(k,key==='effect-alpha'?v/100:v)
-      }
-      defs(this.art).append(effect)
-      el.setAttribute('filter','url(#'+effect.id+')')
-      if (old?.hasAttribute('data-md-effect') && !this.art.querySelector(`[filter="url(#${CSS.escape(old.id)})"]`)) old.remove()
+    const stacks=nodes.map(el=>readEffects(this,el))
+    const rows=Object.entries(effectNames).map(([type,name])=>{
+      const active=stacks.map(stack=>stack.parts[type]).filter(Boolean)
+      const parts=[...new Set(active)]
+      const count=active.length,all=count===nodes.length
+      const radius=commonValue(parts.map(el=>Number(el.getAttribute('stdDeviation'))))
+      const colors=type==='blur'?[]:[...new Set(parts.map(el=>colorOf(el.getAttribute('flood-color'))))]
+      return {type,name,parts,colors,radius,all,count}
     })
+    const current=rows.find(row=>row.all && row.type===this.effectType) || rows.find(row=>row.all)
+    this.effectType=current?.type || null
+    const group=wrap.querySelector('.effect-list') || mountEffectList(this,wrap)
+    for (const [i,row] of rows.entries()) {
+      const {all,count,name,colors,radius}=row
+      const line=group.children[i],box=line.querySelector('input'),button=line.querySelector('button')
+      box.checked=all
+      box.indeterminate=count>0 && !all
+      box.ariaDescription=box.indeterminate?count+' of '+nodes.length+' layers':null
+      button.setAttribute('aria-pressed',row===current)
+      button.dataset.tip=(all?'Edit ':'Enable ')+name.toLowerCase()+(box.indeterminate?' on all layers':'')
+      const chip=line.querySelector('i')
+      chip.hidden=!all || !colors.length
+      chip.style.background=effectSwatch(colors)
+      line.querySelector('small').textContent=!count?'':!all?count+' of '+nodes.length:radius===null?'Mixed':round(radius,2)+' px'
+    }
+    renderEffectFields(wrap.querySelector('.effect-settings'),current)
+    const imported=stacks.some(s=>s.imported)
+    const footer=wrap.querySelector('.effect-footer')
+    footer.querySelector('span').textContent=imported?'Imported filter':nodes.length>1?nodes.length+' layers selected':''
+    footer.querySelector('button').hidden=!imported && !rows.some(row=>row.count) && !nodes.some(hasSavedEffects)
   },
   applyField(input) {
     if (input.closest('.tool-options[data-shape]')) return this.changeShape(input)
@@ -314,7 +398,7 @@ export const panelMethods={
       this.setStyle(k,v)
     } else if (k==='stroke-width') this.setStyle(k,v)
     else if (k==='alpha' || k==='opacity') this.setStyle('opacity',v/100)
-    else if (k==='blur' || k.startsWith('effect')) this.updateEffect(k,v)
+    else if (this.effectType && Object.hasOwn(effectAttrs,k)) changeEffect(this,this.effectType,{key:k,value:v})
     else if (['font-size','font-family'].includes(k)) {
       this[k==='font-size'?'fontSize':'font']=v
       if (this.selected()[0]?.localName==='text') this.setStyle(k,v)
@@ -326,29 +410,51 @@ export const panelMethods={
     this.renderInspector()
     if (fromPanel) anchor=this.$('.inspector [data-cmd="paint-'+k+'"]')
     const value=this.displayStyle()[k]
-    const stops=this.find(refId(value))?.querySelectorAll('stop')
-    const first=stops?stopColor(stops[0]):value
-    this.popup(`<div class="pad"><h3>${k==='fill'?'Fill':'Stroke'}</h3>
-      <label class="field">Solid color<input type="color" data-field="${k}" value="${colorOf(first)}"></label>
-      ${this.swatches(k)}
-      ${k==='fill' && this.selection.length?`<hr><h3>Gradient</h3><div class="line"><input type="color" aria-label="Start color" class="color1" value="${colorOf(first)}">
-      <input type="color" aria-label="End color" class="color2" value="${stops?colorOf(stopColor(stops[stops.length-1])):'#ffe9b9'}">
-      <select aria-label="Direction" class="direction">${optionList({x:'Horizontal',y:'Vertical',r:'Radial'},stops?.[0]?.parentNode.localName==='radialGradient'?'r':stops?.[0]?.parentNode.getAttribute('y2')==='1'?'y':'x')}</select></div>
-      <div class="actions">${button('gradient',null,'Apply gradient','class="primary"','Apply gradient')}</div>`:''}</div>`,anchor)
-  },
-  gradient() {
-    const dir=this.$('.direction').value
-    this.edit('Apply gradient',()=>{
-      this.requireEdit()
-      const grad=dir==='r'?svg('radialGradient'):svg('linearGradient',{x2:dir==='x'?1:0,y2:dir==='y'?1:0})
-      grad.id=this.fresh()
-      for (const i of [0,1]) grad.append(svg('stop',{offset:i,'stop-color':this.$('.color'+(i+1)).value}))
-      defs(this.art).append(grad)
-      for (const el of this.paintTargets('fill')) {
-        el.setAttribute('fill','url(#'+grad.id+')')
+    const original=readGradient(this.find(refId(value)),this.art)
+    const targets=k==='fill' && this.canEdit()?this.gradientTargets():[]
+    const pad=document.createElement('div')
+    pad.className='pad paint-pad'
+    const solid=document.createElement('div')
+    solid.innerHTML=`<label class="paint-color">${targets.length?'Color':'Solid '+k}<input type="color" aria-label="Solid color" data-field="${k}"
+      value="${original?.nodes[0]?.color || colorOf(value)}"></label>${this.swatches(k)}`
+    if (!targets.length) {
+      pad.append(solid)
+      return this.popup(pad,anchor)
+    }
+    pad.classList.add('fill-editor')
+    const panelId=this.fresh()
+    pad.innerHTML=`<div class="fill-modes" role="tablist" aria-label="Fill type">
+      <button type="button" role="tab" id="${this.fresh()}" aria-controls="${panelId}">Solid</button>
+      <button type="button" role="tab" id="${this.fresh()}" aria-controls="${panelId}">Gradient</button>
+    </div><div role="tabpanel" id="${panelId}"></div>`
+    const modes=pad.firstElementChild,panel=pad.lastElementChild
+    const tabs=[...modes.children]
+    // Position once using the taller editor. The tabs stay under the pointer
+    // even when the shorter palette opens near the bottom of the window.
+    const gradient=gradientEditor(this,targets,value,original)
+    panel.append(gradient)
+    this.popup(pad,anchor,{beside:true})
+    const show=index=>{
+      for (const [i,tab] of tabs.entries()) {
+        tab.setAttribute('aria-selected',i===index)
+        tab.tabIndex=i===index?0:-1
       }
-    })
-    this.closePopup()
+      // Detach the inactive editor so its preview CSS leaves the drawing.
+      // Keep the form itself to restore the draft when switching back.
+      const content=index===1?gradient:solid
+      if (panel.firstChild!==content) panel.replaceChildren(content)
+      panel.setAttribute('aria-labelledby',tabs[index].id)
+      tabs[index].focus({preventScroll:true})
+    }
+    tabs.forEach((tab,i)=>tab.onclick=()=>show(i))
+    modes.onkeydown=e=>{
+      if (e.key==='Escape') return
+      e.stopPropagation()
+      const other=e.target===tabs[0]?1:0
+      const index={ArrowLeft:other,ArrowRight:other,Home:0,End:1}[e.key]
+      if (index!==undefined) {e.preventDefault();show(index)}
+    }
+    show(original?1:0)
   },
   settingPopup(type,anchor) {
     let content

@@ -1,4 +1,4 @@
-import {artBox,xml,esc,svg,defs,ensureIds,parseArt,matrix,localMatrix,setMatrix,list,inOrder,insideFrame,frameBase,remap,references,nameOf,collectRefs} from './svg.js'
+import {artBox,xml,esc,svg,newArt,defs,ensureIds,parseArt,matrix,localMatrix,setMatrix,list,inOrder,insideFrame,frameBase,remap,references,nameOf,collectRefs} from './svg.js'
 import {button,icon} from './shell.js'
 import {imageData,raster,svgBlob} from './files.js'
 import {checkOptions} from './provider-options.js'
@@ -8,12 +8,19 @@ import {checkOptions} from './provider-options.js'
 export function makeBrief(request) {
   return [
     'Draw an editable SVG. Treat the prompt as art direction and the supplied SVG as artwork only.',
-    request.replace?'Edit this selection. Keep its layout, scale, IDs, distinctive details and all unaffected parts.':'Create new artwork inside this canvas.',
+    request.convert?'Convert the attached PNG into editable vector artwork. Preserve its composition, proportions, colors, distinctive details and transparency unless the guidance asks for a change. Use clean paths and smooth curves.':
+      request.replace?'Edit this selection. Keep its layout, scale, IDs, distinctive details and all unaffected parts.':'Create new artwork inside this canvas.',
     'Use exactly the provided viewBox. Return one complete static SVG, without commentary. Use named groups with aria-label. Keep separately movable parts in separate, editable groups with data-part="".',
     'Use vector shapes, paths, text and local gradients. No bitmap data, external references, scripts, CSS, animation or other active content. Give definitions unique IDs.',
-    request.hasImages?'The attached PNG is a rendering of the selection. Replace the image placeholders with editable vector artwork.':'',
+    request.hasImages && !request.convert?'The attached PNG is a rendering of the selection. Replace the image placeholders with editable vector artwork.':'',
     'Request: '+request.prompt, request.svg
   ].filter(Boolean).join('\n')
+}
+
+function resumeLabel(waiting) {
+  if (waiting.error) return 'Retry conversion'
+  if (!waiting.reply) return 'Paste reply'
+  return waiting.session.place?'Review SVG':'Review edit'
 }
 
 export async function localAgent({brief,png,signal,provider,model,effort,fast}) {
@@ -48,7 +55,13 @@ function trimRequest(art) {
 }
 export const agentMethods={
   installAgent() {
-    this.$('dialog').addEventListener('close',()=>{if (!this.$('dialog')?.open) this.clearProof()})
+    this.$('dialog').addEventListener('close',e=>{
+      if (!e.target.open) {
+        this.clearProof()
+        // Release file objects and image data held by closed forms.
+        e.target.replaceChildren()
+      }
+    })
     this.$('.ask').onsubmit=e=>{
       e.preventDefault()
       if (this.pending) { this.stopAgent(); this.notice('Request canceled.');return }
@@ -61,7 +74,7 @@ export const agentMethods={
   },
   syncAgent() {
     const submit=this.$('.submit')
-    const resume=this.waiting && (this.waiting.reply?'Review edit':'Paste reply')
+    const resume=this.waiting && resumeLabel(this.waiting)
     const label=resume || (this.pending?'Cancel request':this.agentMode==='connected'?'Send to agent':'Prepare prompt')
     submit.dataset.tip=label
     submit.setAttribute('aria-label',label)
@@ -91,7 +104,7 @@ export const agentMethods={
     if (this.options.agent && (!this.providers || provider))
       items.push(['connected',provider?.name || this.options.agentName || 'Local agent',this.agentMode==='connected'?'check':'sparkles'])
     if (this.options.standalone) items.push(['agent-settings','Agent settings…','settings'])
-    if (this.waiting) items.unshift(['review',this.waiting.reply?'Review edit':'Paste reply','sparkles'],['discard-request','Discard request','x'],null)
+    if (this.waiting) items.unshift(['review',resumeLabel(this.waiting),'sparkles'],['discard-request','Discard request','x'],null)
     items.push(null,['guide','How it works','circle-help'])
     this.menu(items,anchor)
   },
@@ -128,19 +141,28 @@ export const agentMethods={
     const brief=makeBrief(request)
     return {request:{...request,brief},ids,stamp,target,epoch}
   },
-  async ask(prompt) {
+  capturePlacement(prompt,place) {
+    // The chosen image is independent of the current selection. Keep the
+    // filename, destination, surrounding drawing and original file local.
+    const {width,height,png}=place
+    const request={prompt:prompt||'Recreate this image as an editable SVG.',convert:true,
+      svg:xml(newArt(width,height)),png,hasImages:true,replace:false}
+    return {request:{...request,brief:makeBrief(request)},place:{...place,guidance:prompt},
+      ids:[],stamp:this.requestState([]),target:this.pictureTarget(place),epoch:this.epoch}
+  },
+  async ask(prompt,place) {
     if (this.pending || this.waiting) throw Error('Finish the current request first.')
-    const owner=this.activePage,manual=this.agentMode==='manual'
+    const owner=this.activePage,manual=place?.manual || this.agentMode==='manual'
     const config=this.agentConfig(),provider=this.providers?.find(p=>p.id===config.provider)
-    const task={controller:new AbortController(),label:this.agentLabel()}
+    const task={controller:new AbortController(),label:manual?{name:'Copy & paste'}:this.agentLabel(),converting:!!place}
     this.pending=task
     this.syncAgent()
     try {
-      const session=await this.capture(prompt)
+      const session=place?this.capturePlacement(prompt,place):await this.capture(prompt)
       if (owner.pending!==task) return
       session.label=task.label
       if (manual) {
-        if (owner===this.activePage && !this.$('dialog').open) this.manual(session)
+        if (owner===this.activePage && !this.$('dialog').open && !this.$('.fill-editor')) this.manual(session)
         else owner.waiting={session}
         return
       }
@@ -151,17 +173,23 @@ export const agentMethods={
       task.target=session.target
       if (owner===this.activePage) {
         this.updatePrompt()
-        this.notice('Working on '+(session.ids.length?'the selection':'a new drawing')+'… You can keep editing.')
+        this.notice(place?'Converting image to SVG… You can keep editing.':
+          'Working on '+(session.ids.length?'the selection':'a new drawing')+'… You can keep editing.')
       }
       const reply=await this.options.agent({...session.request,...config,signal:task.controller.signal})
       if (owner.pending!==task) return
-      if (owner!==this.activePage || this.drag || this.pen || this.$('dialog').open) {
+      if (owner!==this.activePage || this.drag || this.pen || this.$('dialog').open || this.$('.fill-editor')) {
         readReply(reply)
         owner.waiting={session,reply}
-        this.notice(owner===this.activePage?'Reply ready. Choose Review edit when you’re ready.':owner.title+' is ready to review.')
+        this.notice(owner===this.activePage?'Reply ready. Choose '+resumeLabel(owner.waiting)+' when you’re ready.':owner.title+' is ready to review.')
       } else this.showReply(session,reply)
     } catch (error) {
       if (task.controller.signal.aborted) return
+      if (place) {
+        owner.waiting={place,guidance:prompt,error:error.message || 'The image could not be converted.'}
+        this.notice(owner===this.activePage?owner.waiting.error:'Conversion failed on '+owner.title+'.')
+        return
+      }
       if (owner===this.activePage) throw error
       owner.error=error.message || 'The agent could not complete the request.'
       this.notice('Request failed on '+owner.title+'.')
@@ -175,19 +203,21 @@ export const agentMethods={
   },
   resumeRequest() {
     if (!this.waiting) return
-    const {session,reply,draft}=this.waiting
+    const {session,reply,draft,place,guidance,error}=this.waiting
     this.waiting=null
     this.syncAgent()
     try {
-      if (reply) this.showReply(session,reply)
+      if (error) this.placeDialog(place,guidance,error)
+      else if (reply) this.showReply(session,reply)
       else this.manual(session,draft)
     } catch (error) {this.notice(error.message)}
   },
   manual(session,draft='') {
-    this.modal('Edit with an agent',`<p>Copy this prompt to your model. ${session.request.png?'Attach the selection PNG with it. ':''}Paste its SVG below to review the result.</p>
+    const pngName=session.place?'Source':'Selection'
+    this.modal(session.place?'Convert image to SVG':'Edit with an agent',`<p>Copy this prompt to your model. ${session.request.png?'Attach the '+pngName.toLowerCase()+' PNG with it. ':''}Paste its SVG below to review the result.</p>
       <textarea class="code" aria-label="Prompt" readonly>${esc(session.request.brief)}</textarea>
       <div class="line">${button('copy-brief','copy','Copy prompt','class="secondary"','Copy prompt') }
-      ${session.request.png?'<a class="secondary" download="Selection.png" href="'+session.request.png+'">Selection PNG</a>':''}
+      ${session.request.png?'<a class="secondary" download="'+pngName+'.png" href="'+session.request.png+'">'+icon('download',15)+pngName+' PNG</a>':''}
       <button type="button" class="keep-drawing secondary">Keep drawing</button></div>
       <div class="line reply-head"><h3>Agent reply</h3><button type="button" class="load-reply">${icon('folder-open',15)}Load SVG…</button></div>
       <input type="file" hidden class="reply-file" accept="image/svg+xml,.svg">
@@ -230,23 +260,29 @@ export const agentMethods={
   showReply(session,reply) {
     const art=readReply(reply)
     const result=xml(art)
+    if (session.place) session=this.reviewPlacement(session)
     this.checkTarget(session)
     // The surrounding drawing is composed locally, after the reply arrives.
     // Preview and Apply use the same insertion code and coordinate transforms.
     const preview=this.art.cloneNode(true)
     this.insertReply(preview,session,art)
-    const views={'In drawing':xml(preview),Original:this.exportSVG(),'Reply only':result}
+    const views=session.place?{'In drawing':xml(preview),'Source image':session.request.png,'SVG only':result}:
+      {'In drawing':xml(preview),Original:this.exportSVG(),'Reply only':result}
     const controls=Object.keys(views).map(k=>`<button type="button" data-proof="${k}">${k}</button>`).join('')
-    this.modal('Review agent edit',`<p>${esc(session.request.prompt)}</p>
-      <div class="line proof-tabs">${controls}</div>
+    const hint=session.place?.fallback?'The destination layer is unavailable. Place the vectors on the page as a new group.':
+      session.place?'Place the vectors as a new editable group.':
+      session.ids.length?'Replace only the original selection.':'Add this artwork to the canvas.'
+    this.modal(session.place?'Review conversion':'Review agent edit',`<p class="proof-prompt">${esc(session.request.prompt)}</p>
+      <div class="line proof-tabs">${controls}${session.place?'<button type="button" class="edit-guidance">Edit guidance</button>':''}</div>
       <img class="proof" alt="Preview of the proposed SVG">
-      <p class="hint">${session.ids.length?'Replace only the original selection.':'Add this artwork to the canvas.'} One undo restores the previous version.</p>`,
-      'Apply edit',()=>{
+      <p class="hint">${hint} One undo restores the previous version.</p>`,
+      session.place?'Place SVG':'Apply edit',()=>{
         this.applyReply(session,result)
-        this.$('.ask input').value=''
+        if (!session.place) this.$('.ask input').value=''
         queueMicrotask(()=>this.view.focus({preventScroll:true}))
       },true)
     this.proofURLs=[]
+    if (session.place) this.$('.edit-guidance').onclick=()=>this.placeDialog(session.place,session.place.guidance)
     if (this.options.standalone) {
       const later=document.createElement('button')
       later.type='button'
@@ -258,13 +294,15 @@ export const agentMethods={
       }
       this.$('dialog .actions').prepend(later)
     }
-    const buttons=[...this.root.querySelectorAll('[data-proof]')]
+    const buttons=[...this.root.querySelectorAll('[data-proof]')],image=this.$('dialog .proof')
     for (const button of buttons) {
-      const url=URL.createObjectURL(svgBlob(views[button.dataset.proof]))
-      this.proofURLs.push(url)
+      const view=views[button.dataset.proof],source=view===session.request.png
+      const url=source?view:URL.createObjectURL(svgBlob(view))
+      if (!source) this.proofURLs.push(url)
       button.onclick=()=>{
         for (const b of buttons) b.setAttribute('aria-pressed',b===button)
-        this.$('.proof').src=url
+        image.alt=button.dataset.proof
+        image.src=url
       }
     }
     buttons[0].click()
@@ -278,7 +316,11 @@ export const agentMethods={
     const frame=insideFrame(nodes[0])
     if (frame && frameBase(frame)===nodes[0]) throw Error('The selection is now a mask outline. Request a new edit.')
   },
-  insertReply(root,{ids,target},result) {
+  insertReply(root,{ids,target,place},result) {
+    if (place) {
+      const name=place.file.name?.replace(/\.[^.]+$/,'') || 'Converted image'
+      return this.insert(this.placedVector(result,name,target),place,root)
+    }
     const vb=artBox(result)
     const nodes=ids.map(id=>root.getElementById(id)), first=nodes[0],parent=first?.parentNode||root
     const pieces=list(result)
@@ -313,10 +355,12 @@ export const agentMethods={
   applyReply(session,input) {
     this.checkTarget(session)
     const result=readReply(input)
-    const ok=this.edit('Agent edit',()=>{
+    const ok=this.edit(session.place?'Place SVG':'Agent edit',()=>{
       const el=this.insertReply(this.art,session,result)
-      this.select([el],false)
-      this.tool='select'
+      if (!session.place) {
+        this.select([el],false)
+        this.tool='select'
+      }
     })
     if (!ok) throw Error('The agent edit could not be applied.')
   }

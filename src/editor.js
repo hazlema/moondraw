@@ -10,6 +10,7 @@ import {operations} from './paths.js'
 import {tools,menus,shell,shortcuts,button,icon,alignments} from './shell.js'
 import {panelMethods} from './panels.js'
 import {fileMethods} from './files.js'
+import {placeMethods} from './place.js'
 import {agentMethods} from './agent.js'
 import {settingsMethods} from './agent-settings.js'
 import {bindPageFields,pageMethods,pageState} from './pages.js'
@@ -20,6 +21,11 @@ const textField=el=>el && el.matches('textarea,input,select,[contenteditable=tru
 const isMac=/Mac|iPhone|iPad/.test(navigator.platform)
 
 export class SvgEditor {
+  // Each selected anchor is a [subpath, segment] pair. Keep the single-node
+  // accessor used by point insertion, the toolbar and existing hosts.
+  get nodeIndex() { return this.nodeSelection.at(-1) || null }
+  set nodeIndex(index) { this.nodeSelection=index?[index]:[] }
+
   constructor(host,options={}) {
     if (!host) throw Error('Choose a container for MoonDraw.')
     this.options=options
@@ -71,7 +77,11 @@ export class SvgEditor {
       else this.renderView()
     })
     this.resize.observe(this.view)
-    window.addEventListener('blur',()=>{this.space=false;this.closePopup()},{signal})
+    window.addEventListener('blur',()=>{
+      this.space=false
+      // A native color picker can temporarily take focus from the window.
+      if (!this.$('.fill-editor') && this.root.activeElement?.type!=='color') this.closePopup()
+    },{signal})
     document.addEventListener('pointerdown',e=>{if(!e.composedPath().includes(this.host)) this.closePopup()},{signal})
     if (options.standalone) {
       window.addEventListener('keydown',e=>{
@@ -87,7 +97,8 @@ export class SvgEditor {
     const busy=this.pending || this.waiting
     subject.hidden=!nodes.length || !!busy
     subject.textContent=single?nameOf(single):nodes.length+' objects'
-    input.placeholder=nodes.length?'Describe a change…':this.view.clientWidth<610?'Describe a drawing…':'Describe a drawing or select something to edit…'
+    input.placeholder=this.pending?.converting?'Converting image to SVG…':
+      nodes.length?'Describe a change…':this.view.clientWidth<610?'Describe a drawing…':'Describe a drawing or select something to edit…'
     // Follow the submitted artwork even if the artist selects something else.
     const hourglass=this.$('.agent-hourglass'), target=this.pending?.target
     hourglass.hidden=!target
@@ -159,13 +170,17 @@ export class SvgEditor {
   popup(html,anchor,at) {
     const pop=this.$('.popup')
     this.anchor=anchor
-    pop.innerHTML=html
+    if (typeof html==='string') pop.innerHTML=html
+    else pop.replaceChildren(html)
     pop.hidden=false
     const host=this.app.getBoundingClientRect(), ref=anchor?.getBoundingClientRect()
     const w=pop.offsetWidth,h=pop.offsetHeight
-    const x=(at?.clientX??ref?.left??host.left)-host.left
+    let x=(at?.clientX??ref?.left??host.left)-host.left
     let y=(at?.clientY??ref?.bottom??host.top)-host.top+6
-    if (ref && y+h>host.height && ref.top-host.top>h) y=ref.top-host.top-h-5
+    if (ref && at?.beside) {
+      x=ref.left-host.left>host.width/2 ? x-w-8 : ref.right-host.left+8
+      y=ref.top-host.top+(ref.height-h)/2
+    } else if (ref && y+h>host.height && ref.top-host.top>h) y=ref.top-host.top-h-5
     pop.style.left=clamp(x,6,host.width-w-6)+'px'
     pop.style.top=clamp(y,6,host.height-h-6)+'px'
     this.hideTip()
@@ -288,8 +303,8 @@ export class SvgEditor {
   key(e) {
     if (e.defaultPrevented || this.$('dialog').open) return
     const k=e.key.toLowerCase(), mod=e.metaKey||e.ctrlKey, shift=e.shiftKey
-    const sliderUndo=e.target.type==='range' && mod && (k==='z' || k==='y')
-    if (textField(e.target) && !sliderUndo) {
+    const controlUndo=['range','checkbox','color'].includes(e.target.type) && mod && (k==='z' || k==='y')
+    if (textField(e.target) && !controlUndo) {
       if (k==='escape' || k==='enter' && !e.target.closest('form')) {
         e.preventDefault()
         this.view.focus()
@@ -304,11 +319,14 @@ export class SvgEditor {
     if (k===' ' && !mod) {e.preventDefault();this.space=true;this.view.style.cursor='grab';return}
     if (k==='enter' && this.pen) {e.preventDefault();this.finishPen(false);return}
     if (this.pen && ['delete','backspace'].includes(k)) {e.preventDefault();this.pen.pop();this.renderOverlay();return}
+    if (['delete','backspace'].includes(k) && this.nodePath()) {e.preventDefault();return this.deleteNode()}
     if (k==='f2') {e.preventDefault();return this.selected()[0]?this.renameLayer(this.selected()[0]):this.run('rename')}
     if (['arrowup','arrowdown','arrowright','arrowleft'].includes(k) && this.selection.length) {
       e.preventDefault()
       const step=shift?10:1
-      this.move(step*((k==='arrowright')-(k==='arrowleft')),step*((k==='arrowdown')-(k==='arrowup')))
+      const dx=step*((k==='arrowright')-(k==='arrowleft')),dy=step*((k==='arrowdown')-(k==='arrowup'))
+      if (this.nodePath()) this.nudgeNodes(dx,dy)
+      else this.move(dx,dy)
       return
     }
     let cmd
@@ -336,6 +354,7 @@ export class SvgEditor {
   escape() {
     if (!this.$('.popup').hidden) return this.closePopup()
     if (this.drag || this.pen) return this.cancelGesture()
+    if (this.tool==='node' && this.nodeIndex) {this.nodeIndex=null;return this.refresh()}
     if (this.inside) return this.finishInside()
     else if (this.focusGroup) {
       const group=this.find(this.focusGroup)
@@ -347,7 +366,7 @@ export class SvgEditor {
   }
   run(key,trigger,e) {
     const anchor=trigger?.closest('.popup')?this.anchor:trigger
-    if (key==='gradient') return this.gradient()
+    if (key==='gradient') return this.$('.gradient-editor')?.requestSubmit()
     this.closePopup()
     if (key.startsWith('menu-')) {
       const name=key.slice(5)
@@ -385,11 +404,15 @@ export class SvgEditor {
       case 'rename': this.renameLayer();break
       case 'undo': case 'redo': this.undo(key==='redo');break
       case 'all':this.selectAll();break
-      case 'none':this.select([]);break
+      case 'none':
+        if (this.nodePath()) {this.nodeIndex=null;this.refresh()}
+        else this.select([])
+        break
       case 'copy':case 'cut': this.copy(key==='cut');break
       case 'paste':this.pasteFromMenu();break
       case 'duplicate':this.duplicate();break
-      case 'delete':case 'delete-node':this.remove();break
+      case 'delete':this.remove();break
+      case 'delete-node':this.deleteNode();break
       case 'front':case 'back':case 'raise':case 'lower':this.reorder(key);break
       case 'group':this.group();break
       case 'ungroup':this.ungroup();break
@@ -458,4 +481,4 @@ export class SvgEditor {
   }
 }
 bindPageFields(SvgEditor.prototype)
-Object.assign(SvgEditor.prototype,documentMethods,gridMethods,layerMethods,overlayMethods,pointerMethods,panelMethods,fileMethods,agentMethods,pageMethods,settingsMethods)
+Object.assign(SvgEditor.prototype,documentMethods,gridMethods,layerMethods,overlayMethods,pointerMethods,panelMethods,fileMethods,placeMethods,agentMethods,pageMethods,settingsMethods)

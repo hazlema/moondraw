@@ -201,6 +201,47 @@ async function browserEditor(t,env,draw) {
   return p
 }
 
+test('Place uses the selected CLI with image input and offers a manual handoff for a text-only model',async t=>{
+  const {env,runs}=await fixture(t,['claude','codex'])
+  const p=await browserEditor(t,env)
+  const file={name:'private.png',mimeType:'image/png',buffer:Buffer.from(png.split(',')[1],'base64')}
+  const place=()=>p.locator('.place-file').setInputFiles(file)
+  const gear=p.locator('.agent-gear'),save=p.getByRole('button',{name:'Save settings'})
+  await gear.click()
+  await p.locator('[name=model]').selectOption('pencil')
+  await save.click()
+  await place()
+  await p.locator('.place-hint').filter({hasText:'can’t read images'}).waitFor()
+  await p.getByRole('button',{name:'Copy & paste',exact:true}).click()
+  assert.ok(await p.getByRole('link',{name:'Source PNG'}).isVisible())
+  await p.keyboard.press('Escape')
+  assert.equal(await p.evaluate(()=>studio.agentMode),'connected')
+  await gear.click()
+  await p.locator('[name=provider]').selectOption('claude')
+  await p.locator('[name=model]').selectOption('opus')
+  await p.locator('[name=effort]').selectOption('max')
+  await p.locator('[name=fast]').check()
+  await save.click()
+  await p.evaluate(()=>studio.select([studio.find('window')]))
+  await place()
+  await p.locator('dialog [name=guidance]').fill('Use smooth curves.')
+  assert.deepEqual(await runs(),[])
+  const sent=p.waitForRequest('**/agent')
+  await p.getByRole('button',{name:'Convert to SVG'}).click()
+  const request=(await sent).postDataJSON()
+  assert.deepEqual([request.provider,request.model,request.effort,request.fast],['claude','opus','max',true])
+  await p.getByRole('button',{name:'Place SVG',exact:true}).waitFor()
+  const jobs=await runs()
+  assert.equal(jobs.length,1)
+  const [image,text]=JSON.parse(jobs[0].input).message.content
+  assert.equal(image.source.data,request.png.split(',')[1])
+  assert.match(text.text,/Use smooth curves\./)
+  assert.doesNotMatch(text.text,/private\.png|Cockpit window|Lunar horizon/)
+  assert.deepEqual(await p.evaluate(()=>studio.selection),['window'])
+  await p.keyboard.press('Escape')
+  assert.equal(await p.evaluate(()=>studio.undoStack.length),0)
+})
+
 test('settings persist per provider, filter capabilities by model, and bind to requests on separate pages',async t=>{
   const {env,runs}=await fixture(t)
   const jobs=[]

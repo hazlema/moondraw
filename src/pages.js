@@ -7,9 +7,9 @@ export function pageState() {
   return {
     art:null,page:null,title:'',epoch:0,current:null,saved:null,savedTitle:'',
     selection:[],expanded:new Set(),inside:null,focusGroup:null,guides:[],
-    tool:'select',nodeIndex:null,pen:null,penCursor:null,penTargets:null,
+    tool:'select',nodeSelection:[],pen:null,penCursor:null,penTargets:null,
     scale:1,pan:pt(0,0),fitted:true,transparent:false,
-    undoStack:[],redoStack:[],historyTab:false,property:'style',
+    undoStack:[],redoStack:[],historyTab:false,property:'style',effectType:null,
     pending:null,waiting:null
   }
 }
@@ -28,6 +28,7 @@ export function bindPageFields(prototype) {
 function status(page) {
   const name=page.pending?.label?.name || page.waiting?.session?.label?.name || 'Agent'
   if (page.pending) return ['working','hourglass',name+' working']
+  if (page.waiting?.error) return ['failed','circle-alert','Retry conversion']
   if (page.waiting?.reply) return ['ready','sparkles','Ready to review · '+name]
   if (page.waiting) return ['manual','clipboard-paste','Waiting for a pasted reply']
   if (page.error) return ['failed','circle-alert','Agent request failed']

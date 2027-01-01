@@ -29,10 +29,10 @@ export function button(action,glyph,title,extra='',label='',size=17) {
   const text=title.split('  ')[0]
   return `<button type="button" data-cmd="${action}" aria-label="${esc(text)}" data-tip="${esc(title)}" ${extra}>${glyph?icon(glyph,size):''}${label?'<span>'+esc(label)+'</span>':''}</button>`
 }
-const nodeHint='Double-click a segment to add a node halfway along it.'
+const nodeHint='Drag a box to select nodes. Shift adds to the selection.'
 export const tools={
   select:['select','Move','V','Drag to move. Shift-click to add, double-click to go inside.'],
-  node:['node','Node','A',nodeHint+' Drag to move it. Press Delete to remove it.'],
+  node:['node','Node','A',nodeHint+' Double-click a segment to add a midpoint.'],
   pen:['pen-tool','Pen','P','Click for corners or drag for curves. Click the first node to close, Enter to finish.'],
   pencil:['pencil','Pencil','N','Drag to draw a freehand line.'],
   line:['line','Line','L','Drag to draw. Shift constrains the angle.'],
@@ -55,7 +55,7 @@ export const shortcuts = {
 }
 export const menus={
   File:[
-    ['new','New drawing','file-plus-2'],['open','Open SVG…','folder-open'],['place','Place image…','image'],
+    ['new','New drawing','file-plus-2'],['open','Open SVG…','folder-open'],['place','Place SVG or image…','image'],
     ['sample','Open Starling example','star'],null,['document','Document settings…','settings-2'],['rename','Rename','file-pen-line'],
     null,['save','Save SVG','save'],['export','Export…','download']
   ],
@@ -121,7 +121,7 @@ export function shell(standalone) {
       <div class="tools">
         ${tool('select')}${tool('node',nodeHint)}${sep}${tool('pen')}${tool('pencil')}${tool('line')}${sep}
         ${tool('rect')}${tool('ellipse')}${tool('star')}${tool('polygon')}${tool('text')}
-        ${button('place','image','Place image','class="tool"','',19)}${sep}
+        ${button('place','image','Place SVG or image','class="tool"','',19)}${sep}
         ${tool('pipette')}${tool('hand')}${tool('zoom')}
       </div>
       <div class="wells">
@@ -171,7 +171,7 @@ export function shell(standalone) {
     <div class="toast" role="status" hidden></div>
     <div class="tip" hidden></div><div class="drag-tip" hidden></div>
     <input hidden type="file" class="open-file" accept=".svg,image/svg+xml">
-    <input hidden type="file" class="place-file" accept=".svg,image/svg+xml,image/png,image/jpeg,image/webp,image/gif">
+    <input hidden type="file" class="place-file" accept=".svg,image/*">
     <dialog></dialog>
   </div>`
 }

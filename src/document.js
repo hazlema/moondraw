@@ -33,7 +33,7 @@ export const documentMethods = {
   },
   exportSVG() { return xml(this.art) },
   snapshot() {
-    return {svg:this.current,title:this.title,ids:[...this.selection],nodeIndex:this.nodeIndex,inside:this.inside,group:this.focusGroup}
+    return {svg:this.current,title:this.title,ids:[...this.selection],nodeSelection:this.nodeSelection,inside:this.inside,group:this.focusGroup}
   },
   restore(state) {
     const previous=this.art.getAttribute('viewBox')
@@ -43,7 +43,7 @@ export const documentMethods = {
     this.inside=state.inside
     this.focusGroup=state.group
     this.select(state.ids.map(id=>this.find(id)),false)
-    if (this.tool==='node') this.nodeIndex=state.nodeIndex
+    if (this.tool==='node') this.nodeSelection=state.nodeSelection
     if (previous!==this.art.getAttribute('viewBox')) this.fit()
     this.refresh()
   },
@@ -110,6 +110,10 @@ export const documentMethods = {
     if (update) this.refresh()
   },
   pick(node,add=false,update=true) {
+    // Picking the folder itself (or a layer outside it) ends child editing
+    // so the next canvas drag uses the selection shown in Layers.
+    const group=this.find(this.focusGroup)
+    if (node && group && (node===group || !group.contains(node))) this.focusGroup=null
     if (!node) this.select([],update)
     else if (!add) this.select([node],update)
     else if (this.selection.includes(node.id)) this.select(this.selected().filter(el=>el!==node),update)
@@ -129,6 +133,10 @@ export const documentMethods = {
     return parent
   },
   selectAll() {
+    if (this.nodePath()) {
+      this.nodeSelection=this.handles.filter(h=>!h.handle).map(h=>[h.i,h.j])
+      return this.refresh()
+    }
     const root=contents(this.find(this.inside)) || this.find(this.focusGroup) || this.art
     this.select(list(root).filter(el=>this.canEdit([el])))
   },
@@ -312,34 +320,47 @@ export const documentMethods = {
       this.select(children,false)
     })
   },
-  insert(node) {
-    ensureIds(node,()=>this.fresh())
-    const target=this.find(this.inside)
-    let parent=this.find(this.focusGroup) || this.art
+  insert(node,{inside,focusGroup}=this,root=this.art) {
+    // A conversion can finish after the artist has left the original group.
+    // Resolve its destination in either the preview copy or the live drawing.
+    const live=root===this.art
+    ensureIds(node,()=>this.fresh(root))
+    const target=inside && root.getElementById(inside)
+    let parent=focusGroup?root.getElementById(focusGroup):root
+    if (inside && !target || !parent) throw Error('The destination layer no longer exists.')
     if (target) {
       this.requireEdit([target])
-      const frame=frameType(target)?target:this.wrapClip(target)
-      this.inside=frame.id
-      parent=contents(frame)
-      this.expanded.add(frame.id)
+      parent=this.clipContents(target,live)
     }
-    if (parent!==this.art) {
+    if (parent!==root) {
       this.requireEdit([parent])
-      setMatrix(node,matrix(parent,this.art).inverse().multiply(localMatrix(node)))
+      setMatrix(node,matrix(parent,root).inverse().multiply(localMatrix(node)))
     }
     parent.append(node)
-    this.select([node],false)
+    if (live) this.select([node],false)
+    return node
   },
   add(node,label) { return this.edit(label,()=>this.insert(node)) },
   displayStyle(el=this.selected()[0]) {
     const opacity=el ? el.getAttribute('opacity')??1 : this.style.opacity
     if (frameType(el)==='clip') el=frameBase(el)
     const get=(k,v)=>el ? inherited(el,k,v):this.style[k]??v
-    return {fill:get('fill','#000000'),stroke:get('stroke','none'),'stroke-width':get('stroke-width',1),opacity}
+    let fill=get('fill','#000000')
+    // Group fills are painted on the editable children. Reopening a shared
+    // gradient on the group should offer those same stops.
+    if (el?.localName==='g') {
+      const targets=this.gradientTargets([el])
+      const first=inherited(targets[0],'fill',null)
+      if (first?.startsWith('url(') && targets.every(n=>inherited(n,'fill',null)===first)) fill=first
+    }
+    return {fill,stroke:get('stroke','none'),'stroke-width':get('stroke-width',1),opacity}
   },
-  paintTargets(k) {
-    if (k==='opacity') return this.selected()
-    return this.selected().flatMap(node=>{
+  gradientTargets(nodes=this.selected()) {
+    return this.paintTargets('fill',nodes).filter(n=>this.canEdit([n]))
+  },
+  paintTargets(k,nodes=this.selected()) {
+    if (k==='opacity') return nodes
+    return nodes.flatMap(node=>{
       const el=frameType(node)==='clip' ? frameBase(node):node
       if (el.localName==='image') return []
       if (el.localName!=='g') return [el]
