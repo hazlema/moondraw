@@ -79,7 +79,7 @@ export const menus={
 }
 export const alignments=[['x','Left','start-vertical'],['cx','Horizontal center','center-vertical'],['r','Right','end-vertical'],['y','Top','start-horizontal'],['cy','Vertical center','center-horizontal'],['b','Bottom','end-horizontal']]
 export const palette=['none','#ffffff','#c6c7d2','#797d90','#40465b','#191b29','#000000','#744439','#c78b59','#ffe6b6','#ff765f','#ffad52','#ffdb64','#91da72','#39c7ae','#56cfe7','#528afc','#9581fb','#cb79ef','#f569a0']
-export function shell() {
+export function shell(standalone) {
   const tool=(id,hint='')=>button('tool-'+id,tools[id][0],tools[id][1]+'  '+tools[id][2]+(hint?'\n'+hint:''),'class="tool"','',20)
   const sep='<i class="sep"></i>'
   const split=(cmd,glyph,title)=>`<div class="split">${button(cmd,glyph,title,'','',18)}${button(cmd+'Menu','chevron-down',title.split('  ')[0]+' settings','class="more"','',13)}</div>`
@@ -87,8 +87,13 @@ export function shell() {
     <header>
       <button class="brand" data-cmd="menu-File" aria-label="MoonDraw file menu">${logo}<strong>MoonDraw</strong></button>
       <nav>${Object.keys(menus).map(key=>`<button data-cmd="menu-${key}">${key}</button>`).join('')}</nav>
-      <button class="title" data-cmd="rename" data-tip="Rename drawing"><span></span>${icon('chevron-down',13)}</button>
+      ${standalone?`<div class="pages">
+        <div class="page-tabs" role="tablist" aria-label="Pages"></div>
+        ${button('add-page','plus','Add page','class="page-add"','',17)}
+        ${button('pageMenu','chevron-down','Pages','class="page-menu" aria-haspopup="true"','',15)}
+      </div>`:''}
       <div class="right">
+        ${standalone?button('agent-settings','settings','Agent settings','class="agent-gear"'):''}
         ${button('undo','undo-2','Undo  Ctrl+Z')}${button('redo','redo-2','Redo  Ctrl+Shift+Z')}
         ${sep}${button('save','save','Save SVG  Ctrl+S','class="save"')}
         ${button('export','download','Export  Ctrl+Shift+S','class="primary export"','Export',16)}
@@ -135,7 +140,9 @@ export function shell() {
       </div>
       <div class="ask-area">
         <form class="ask">
-          <button type="button" data-cmd="agentMenu" data-tip="Agent options" class="spark" aria-label="Agent options">${icon('sparkles',18)}${icon('chevron-down',12)}</button>
+          <button type="button" data-cmd="agentMenu" data-tip="Agent options" class="spark" aria-label="Agent options">
+            ${icon('sparkles',18)}<span class="agent-name"></span><span class="fast-badge" hidden>${icon('zap',14)}</span>${icon('chevron-down',12)}
+          </button>
           <button type="button" class="subject" data-cmd="fitselection" hidden></button>
           <input aria-label="Ask MoonDraw" maxlength="3000" autocomplete="off" placeholder="Describe a drawing or select something to edit…" />
           <kbd>Ctrl K</kbd><button class="submit" type="submit" aria-label="Send request" data-tip="Send request">${icon('arrow-up',18)}</button>

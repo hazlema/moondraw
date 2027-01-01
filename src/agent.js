@@ -1,6 +1,7 @@
 import {artBox,xml,esc,svg,defs,ensureIds,parseArt,matrix,localMatrix,setMatrix,list,inOrder,insideFrame,frameBase,remap,references,nameOf,collectRefs} from './svg.js'
 import {button,icon} from './shell.js'
 import {imageData,raster,svgBlob} from './files.js'
+import {checkOptions} from './provider-options.js'
 
 // The agent sees a detached selection and a coordinate system, never the
 // screen, other layers, history or objects outside the request.
@@ -15,9 +16,9 @@ export function makeBrief(request) {
   ].filter(Boolean).join('\n')
 }
 
-export async function localAgent({brief,png,signal}) {
+export async function localAgent({brief,png,signal,provider,model,effort,fast}) {
   const res=await fetch('/agent',{method:'POST',headers:{'Content-Type':'application/json'},signal,
-    body:JSON.stringify({brief,png}),redirect:'error'})
+    body:JSON.stringify({brief,png,provider,model,effort,fast}),redirect:'error'})
   if (!res.headers.get('content-type')?.includes('application/json')) throw Error('Start the local MoonDraw server, or choose Copy & paste from Agent options.')
   const data=await res.json()
   if (!res.ok) throw Error(data.error||'Could not reach the local agent.')
@@ -69,18 +70,27 @@ export const agentMethods={
     this.$('.ask kbd').hidden=!!resume || !!this.pending
     this.$('.ask input').readOnly=!!this.pending || !!resume
     this.$('.ask').classList.toggle('working',!!this.pending)
-    this.$('.spark').dataset.tip=this.agentMode==='connected'?'Agent options · Connected':'Agent options · Copy & paste'
+    const {name,detail,fast}=this.pending?.label || this.waiting?.session?.label || this.agentLabel()
+    const spark=this.$('.spark')
+    spark.dataset.tip=['Agent options',name,detail].filter(Boolean).join(' · ')
+    spark.setAttribute('aria-description',[name,detail].filter(Boolean).join(' · '))
+    spark.querySelector('.fast-badge').hidden=!fast
+    this.$('.agent-name').textContent=this.providers && name!=='Copy & paste'?name:''
     this.updatePrompt()
+    this.renderPages()
   },
-  stopAgent() {
-    this.pending?.controller.abort()
-    this.pending=null
-    this.waiting=null
-    if (!this.dead) this.syncAgent()
+  stopAgent(page=this.activePage) {
+    page.pending?.controller.abort()
+    page.pending=null
+    page.waiting=null
+    if (!this.dead && page===this.activePage) this.syncAgent()
   },
   agentMenu(anchor) {
     const items=[['manual','Copy & paste',this.agentMode==='manual'?'check':'clipboard']]
-    if (this.options.agent) items.push(['connected',this.options.agentName||'Local agent',this.agentMode==='connected'?'check':'sparkles'])
+    const provider=this.providers?.find(p=>p.id===this.providerId)
+    if (this.options.agent && (!this.providers || provider))
+      items.push(['connected',provider?.name || this.options.agentName || 'Local agent',this.agentMode==='connected'?'check':'sparkles'])
+    if (this.options.standalone) items.push(['agent-settings','Agent settings…','settings'])
     if (this.waiting) items.unshift(['review',this.waiting.reply?'Review edit':'Paste reply','sparkles'],['discard-request','Discard request','x'],null)
     items.push(null,['guide','How it works','circle-help'])
     this.menu(items,anchor)
@@ -120,26 +130,47 @@ export const agentMethods={
   },
   async ask(prompt) {
     if (this.pending || this.waiting) throw Error('Finish the current request first.')
-    const task={controller:new AbortController()}
+    const owner=this.activePage,manual=this.agentMode==='manual'
+    const config=this.agentConfig(),provider=this.providers?.find(p=>p.id===config.provider)
+    const task={controller:new AbortController(),label:this.agentLabel()}
     this.pending=task
     this.syncAgent()
     try {
       const session=await this.capture(prompt)
-      if (this.pending!==task) return
-      if (this.agentMode==='manual') {this.manual(session);return}
+      if (owner.pending!==task) return
+      session.label=task.label
+      if (manual) {
+        if (owner===this.activePage && !this.$('dialog').open) this.manual(session)
+        else owner.waiting={session}
+        return
+      }
+      if (provider) {
+        const problem=checkOptions(provider,config,session.request.hasImages)
+        if (problem) throw Error(problem)
+      }
       task.target=session.target
-      this.updatePrompt()
-      this.notice('Working on '+(session.ids.length?'the selection':'a new drawing')+'… You can keep editing.')
-      const reply=await this.options.agent({...session.request,signal:task.controller.signal})
-      if (this.pending!==task) return
-      if (this.drag || this.pen || this.$('dialog').open) {
-        this.waiting={session,reply}
-        this.notice('Reply ready. Choose Review edit when you’re ready.')
+      if (owner===this.activePage) {
+        this.updatePrompt()
+        this.notice('Working on '+(session.ids.length?'the selection':'a new drawing')+'… You can keep editing.')
+      }
+      const reply=await this.options.agent({...session.request,...config,signal:task.controller.signal})
+      if (owner.pending!==task) return
+      if (owner!==this.activePage || this.drag || this.pen || this.$('dialog').open) {
+        readReply(reply)
+        owner.waiting={session,reply}
+        this.notice(owner===this.activePage?'Reply ready. Choose Review edit when you’re ready.':owner.title+' is ready to review.')
       } else this.showReply(session,reply)
     } catch (error) {
-      if (!task.controller.signal.aborted) throw error
+      if (task.controller.signal.aborted) return
+      if (owner===this.activePage) throw error
+      owner.error=error.message || 'The agent could not complete the request.'
+      this.notice('Request failed on '+owner.title+'.')
     } finally {
-      if (this.pending===task) {this.pending=null;this.syncAgent()}
+      if (owner.pending===task) {
+        owner.pending=null
+        if (owner===this.activePage) this.syncAgent()
+        else this.renderPages()
+      }
     }
   },
   resumeRequest() {
@@ -216,6 +247,17 @@ export const agentMethods={
         queueMicrotask(()=>this.view.focus({preventScroll:true}))
       },true)
     this.proofURLs=[]
+    if (this.options.standalone) {
+      const later=document.createElement('button')
+      later.type='button'
+      later.textContent='Review later'
+      later.onclick=()=>{
+        this.waiting={session,reply}
+        this.syncAgent()
+        this.$('dialog').close()
+      }
+      this.$('dialog .actions').prepend(later)
+    }
     const buttons=[...this.root.querySelectorAll('[data-proof]')]
     for (const button of buttons) {
       const url=URL.createObjectURL(svgBlob(views[button.dataset.proof]))

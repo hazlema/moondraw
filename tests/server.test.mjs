@@ -20,7 +20,7 @@ test('optional loopback service connects only on explicit request, with cancel a
       return ''
     }
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><g aria-label="Cracked window"><circle cx="60" cy="60" r="59" fill="#d2e5ff"/><path d="M0 60L60 70L30 51L100 18" fill="none" stroke="blue"/></g></svg>'
-  })
+  },{env:{PATH:'',MOONDRAW_CODEX_BIN:process.execPath,CODEX_HOME:tmpdir()}})
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
   t.after(()=>{server.closeAllConnections();server.close()})

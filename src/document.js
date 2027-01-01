@@ -1,12 +1,12 @@
-import {svg, xml, attrs, newArt, artBox, parseArt, safeName, ensureIds, list, matrix, localMatrix, setMatrix, moveTo, inOrder,
+import {svg, xml, attrs, newArt, artBox, parseArt, ensureIds, list, matrix, localMatrix, setMatrix, moveTo, inOrder,
   inherited, defs, remap, frameType, contents, insideFrame, frameBase, collectRefs, clamp, round, drawable,maxSVG} from './svg.js'
 import {booleanResult,operations,unionBox,bounds} from './paths.js'
 
 export const documentMethods = {
-  fresh() {
+  fresh(art=this.art) {
     let next
     do next='md'+(++this.serial)
-    while (this.art?.getElementById(next))
+    while (art?.getElementById(next))
     return next
   },
   find(id) { return id ? this.art.getElementById(id) : null },
@@ -23,32 +23,13 @@ export const documentMethods = {
   },
   // Blank, markup, File/Blob and readable streams share a single loading path.
   async load(input = null, options={}) {
-    const token=++this.loadToken
+    const token=++this.loadToken,owner=this.activePage
     const name=options.name || input?.name
     if (input?.getReader) input=await new Response(input).text()
     else if (input?.text) input=await input.text()
-    if (token!==this.loadToken || this.dead) return
+    if (token!==this.loadToken || this.dead || owner!==this.activePage) return
     const art = input===null ? newArt(options.width || 1200,options.height || 900) : parseArt(input)
-    this.stopAgent()
-    this.cancelGesture()
-    this.closePopup()
-    this.epoch++
-    this.title=safeName(name || art.querySelector(':scope > title')?.textContent)
-    this.expanded.clear()
-    this.guides=[]
-    this.inside=null
-    this.focusGroup=null
-    this.tool='select'
-    this.selection=[]
-    this.nodeIndex=null
-    this.useArt(art)
-    this.undoStack=[]
-    this.redoStack=[]
-    this.saved=xml(this.art)
-    this.current=this.saved
-    this.fit()
-    this.refresh()
-    this.change('load')
+    this.openPage(art,name,{add:options.addPage})
   },
   exportSVG() { return xml(this.art) },
   snapshot() {

@@ -15,6 +15,14 @@ Try making a striped planet.
 3. Press **Esc** to finish. Move the planet as a unit. Expand it in **Layers** to move a stripe or reshape the outline independently.
 4. Try **Object → Release mask**, then undo. Save with **Ctrl+S** and reopen the SVG. The parts are still editable.
 
+### Work on multiple pages
+
+Click **+** beside the page tabs for a blank page with the same dimensions. Use **File → New drawing** to choose a different size. Opening an SVG or the Starling example adds a page. Double-click the active tab to rename it, or open the arrow next to **+** to switch, rename, duplicate or close pages.
+
+Each page has its own editable SVG, zoom, selection, guides, undo history, prompt and agent request. You can copy artwork between pages. A dot marks unsaved changes. **Save SVG** and **Export** use the active page. Save each drawing you want to keep.
+
+Start a request, switch tabs and draw or start another request there. An hourglass marks a running job. A green sparkle marks a reply ready for review. Return to its tab and click **Review edit**. Choose **Review later** to put a preview aside. A failed request marks its tab and leaves the prompt available to retry. Closing a busy page asks before canceling its request.
+
 ### Shape controls
 
 Press **S** and drag a star. Set **Points** to **8** for an octo-star. Lower **Inner radius** for longer spikes or raise it for shallower notches. You can type a percentage, or drag the slider on wider screens. A single undo reverses the whole drag.
@@ -67,19 +75,33 @@ For a real turn, **Copy prompt** to your model and attach the selection PNG if o
 
 MoonDraw sends the prompt and selected SVG with the local definitions it needs. Embedded pictures travel as a PNG of the selection, up to 1200 pixels on the longest side, with image placeholders in the SVG. The rest of the page is composed locally for review. Pending requests are held in memory. Save work before leaving.
 
-### Optional local Codex connection
+### Agent settings and installed CLIs
 
-With Node.js and a signed-in Codex CLI, run `npm start` and open [127.0.0.1:4321](http://127.0.0.1:4321). The sparkle menu switches between Codex and copy/paste. Only submitting a connected request starts a CLI run. The configured model provider receives the request and may charge for it.
+The single HTML file works offline with **Copy & paste**. To use a local CLI, sign in to it in your terminal, run `npm start` from the MoonDraw folder with Node.js installed, then open [127.0.0.1:4321](http://127.0.0.1:4321). The gear in the header and **Sparkles → Agent settings** open the same settings.
 
-While Codex works, a small hourglass floats beside the original selection or the page for a new drawing. You can keep drawing elsewhere. Click **×** in the prompt bar to cancel.
+Choose an installed provider and a model, or leave the model at **CLI default**. **Custom model…** accepts an exact model ID. Pick an effort level or enable fast mode where available. A lightning bolt beside the provider shows when fast mode is selected. The provider determines model access and pricing. Fast mode can increase usage.
 
-The bridge listens on loopback, checks the host and origin, and uses an ephemeral, read-only CLI session in a temporary directory. It passes the prompt through standard input and removes any temporary reference image. Set `PORT` or `MOONDRAW_CODEX_BIN` to override the defaults. The CLI options were checked against Codex CLI 0.180.0. Automated checks use a mock provider and a temporary mock CLI.
+Settings are remembered per provider in this browser and apply to new requests across pages. In-flight requests keep their original settings.
+
+| Provider | Executable | Model choices and controls | Optional executable override |
+| --- | --- | --- | --- |
+| Codex | `codex` | Local model catalog when available, model-specific effort and fast mode | `MOONDRAW_CODEX_BIN` |
+| Claude Code | `claude` | Model aliases, effort and fast mode for compatible models | `MOONDRAW_CLAUDE_BIN` |
+| Gemini CLI | `gemini` | Model aliases or a model ID | `MOONDRAW_GEMINI_BIN` |
+| OpenCode | `opencode` | Recent and favorite models when available, `provider/model` IDs and effort variants | `MOONDRAW_OPENCODE_BIN` |
+| Cursor Agent | `cursor-agent` | Custom model ID or CLI default. Vector selections only | `MOONDRAW_CURSOR_BIN` |
+
+MoonDraw looks for supported executables on the server process’s `PATH`. Use the refresh button beside **Provider** after installing a CLI. If you changed `PATH`, restart the server from a terminal that sees the change. For an executable outside `PATH`, set its override to the executable path before starting MoonDraw. Paths may contain spaces. Set `PORT` to change the listening port.
+
+Discovery checks executables and local model metadata without running a drawing job or testing sign-in. Codex is selected on first use if available. If your saved provider is missing, MoonDraw uses **Copy & paste**. Only submitting a connected request launches a CLI. The configured model service receives the request and may charge for it. Click **×** in the prompt bar to cancel.
+
+The bridge listens on loopback, checks the host and origin, and runs each CLI in a separate temporary directory with tool restrictions. It passes the brief through standard input and removes temporary files afterward. Each CLI manages its own authentication, usage and retention. Tests use temporary executables and mock replies.
 
 ## File behavior
 
-- **File → Open SVG** replaces the document. **Place image** or **Shift-drop** adds an SVG or embeds a PNG, JPEG, GIF or WebP reference. Pasting an image or SVG works on the canvas.
+- **File → Open SVG** opens a new page in standalone MoonDraw. **Place image** or **Shift-drop** adds an SVG or embeds a PNG, JPEG, GIF or WebP reference. Pasting an image or SVG works on the canvas.
 - **Save SVG** downloads the editable document. **Export** can save the page or just the selection as SVG or 1×–4× PNG. The white page is a viewing background. Use **View → Transparency grid** to see transparent areas, or choose the white background option for PNG.
-- The standalone app tries to recover the latest drawing and preferences from browser storage. Browser limits and private browsing can prevent recovery, especially with large photographs. Save a file for durable storage. Undo history, ruler guides and active requests are session-only.
+- The standalone app tries to recover all open pages, the active tab and preferences from browser storage, including older single-drawing drafts. Browser limits and private browsing can prevent recovery, especially with large photographs. Save a file for durable storage. Undo history, ruler guides, prompts, pending requests and replies are session-only.
 - This first build supports static SVG primitives, groups, text, local paint references, masks and a subset of filters including editable blur, glow and shadow. Stylesheets, nested SVG viewports, scripts, animation and external resources are unsupported. Some unsupported attributes are stripped. Keep original source files when importing complex artwork.
 - Limits include 24 MB per SVG, 16 MB per placed picture, 12,000 SVG elements, and 48 megapixels per PNG. Agent replies are limited to 800,000 characters and must be self-contained vectors.
 
@@ -112,7 +134,7 @@ npm test
 </script>
 ```
 
-A host may pass `svg` and `name` at construction, an `onSave(svg, name)` callback, and an async `agent({ prompt, svg, brief, png, hasImages, replace, signal })` function that returns SVG text. Each mounted editor owns its document, selection, undo history, pending request and input handling.
+A host may pass `svg` and `name` at construction, an `onSave(svg, name)` callback, and an async `agent({ prompt, svg, brief, png, hasImages, replace, signal })` function that returns SVG text. Embedded editors keep a single host-owned document and agent connection. Each mounted editor owns its selection, undo history, pending request and input handling.
 
 ### Mooncut preview
 

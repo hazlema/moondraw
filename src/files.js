@@ -67,26 +67,36 @@ export const fileMethods={
         this.storeDraft()
       },{signal})
       window.addEventListener('beforeunload',e=>{
-        if (this.notRecovered && this.current!==this.saved) {e.preventDefault();e.returnValue=''}
+        if (this.pages.some(p=>p.pending || p.waiting || this.notRecovered && this.pageDirty(p))) {
+          e.preventDefault()
+          e.returnValue=''
+        }
       },{signal})
     }
   },
   storeDraft() {
     if (!this.options.recovery) return
     try {
-      localStorage.setItem(this.options.recovery,JSON.stringify({svg:this.current,name:this.title,dirty:this.current!==this.saved}))
+      const pages=this.pages.map(p=>({svg:p.current,name:p.title,dirty:this.pageDirty(p)}))
+      localStorage.setItem(this.options.recovery,JSON.stringify({pages,active:this.pages.indexOf(this.activePage)}))
       this.notRecovered=false
     } catch {
-      if (!this.notRecovered) this.notice('Local recovery unavailable. Save a copy with Ctrl+S.')
+      if (!this.notRecovered) this.notice('Local recovery unavailable. Save each edited page with Ctrl+S.')
       this.notRecovered=true
     }
   },
   async pasteFromMenu() {
+    const owner=this.activePage
     try {
       const text=await navigator.clipboard.readText()
+      if (this.dead || owner!==this.activePage) return
       if (/<svg[\s>]/i.test(text)) return this.paste(text)
     } catch {}
-    this.paste()
+    if (!this.dead && owner===this.activePage) this.paste()
+  },
+  openDrawing(input,options) {
+    if (this.options.standalone) return this.load(input,{...options,addPage:true})
+    return this.replaceDocument(()=>this.load(input,options))
   },
   replaceDocument(next) {
     if (this.current===this.saved) return next()
@@ -101,7 +111,7 @@ export const fileMethods={
         const text=await file.text()
         if (this.dead || this.epoch!==epoch) return
         const source=parseArt(text)
-        if (mode!=='place') return this.replaceDocument(()=>this.load(text,{name:file.name}))
+        if (mode!=='place') return this.openDrawing(text,{name:file.name})
         const vb=artBox(source)
         remap(source,()=>this.fresh())
         const g=svg('g',{'aria-label':safeName(file.name)})
@@ -132,7 +142,7 @@ export const fileMethods={
         <label class="field">Height (px)<input name="h" type="number" required min="1" max="50000" step="any" value="${fresh?900:this.page.h}"></label>
         <p class="hint">${fresh?'Start with an empty, transparent SVG.':'Changing the canvas size keeps existing artwork in place.'}</p>`,
         fresh?'Create':'Apply',({name,w,h})=>{
-          if (fresh) return this.load(null,{name,width:+w,height:+h})
+          if (fresh) return this.load(null,{name,width:+w,height:+h,addPage:this.options.standalone})
           this.edit('Document settings',()=>{
             this.title=safeName(name)
             attrs(this.art,{width:w,height:h,viewBox:[this.page.x,this.page.y,w,h].join(' ')})
@@ -141,7 +151,7 @@ export const fileMethods={
           })
         })
     }
-    if (fresh) this.replaceDocument(start)
+    if (fresh && !this.options.standalone) this.replaceDocument(start)
     else start()
   },
   renameLayer(el) {
@@ -163,18 +173,20 @@ export const fileMethods={
     })
   },
   async save() {
-    const svg=this.exportSVG(),epoch=this.epoch
+    const svg=this.exportSVG(),owner=this.activePage,title=this.title
     try {
-      if (this.options.onSave) await this.options.onSave(svg,this.title)
-      else download(svgBlob(svg),this.title+'.svg')
+      if (this.options.onSave) await this.options.onSave(svg,title)
+      else download(svgBlob(svg),title+'.svg')
     } catch (error) {
-      if (!this.dead && this.epoch===epoch) this.notice(error.message||'Could not save the drawing.')
+      if (!this.dead && owner===this.activePage) this.notice(error.message||'Could not save the drawing.')
       return
     }
-    if (this.dead || this.epoch!==epoch) return
-    this.saved=svg
+    if (this.dead || !this.pages.includes(owner)) return
+    owner.saved=svg
+    owner.savedTitle=title
     this.storeDraft()
-    this.refresh()
+    if (owner===this.activePage) this.refresh()
+    else this.renderPages()
   },
   exportDialog() {
     this.modal('Export drawing',`<label class="field">File name<input name="name" type="text" required value="${esc(this.title)}"></label>
@@ -196,7 +208,8 @@ export const fileMethods={
     if (kind==='about') return this.modal('MoonDraw',`<p>A vector sketchbook for drawing by hand and collaborating with an agent.</p><p>Version 0.1.0</p><p class="hint">Built with native SVG, Paper.js geometry, DM Sans and Lucide icons. Third-party notices are included in this file.</p>`)
     if (kind==='guide') return this.modal('Drawing together',`<p>Select a sketch, photo composition or a single part and describe the change below the canvas. With nothing selected, your description creates new artwork.</p>
       <p>Try “Turn these shapes into a spaceship” or “Crack the glass, keeping the frame intact.”</p>
-      <p>MoonDraw includes only your selection and the definitions it needs. Check the preview before applying. You can keep drawing while you wait. Changes to the requested part require a fresh request.</p>
+      <p>MoonDraw includes only your selection and the definitions it needs. Check the preview before applying. Changes to the requested part require a fresh request.</p>
+      ${this.options.standalone?'<p>Choose Agent settings in the sparkle menu to pick a provider. Use + to work on another page while a request runs. When the tab shows a green sparkle, return to it and choose Review edit.</p>':''}
       <p>Copy the prompt to your own model and paste the resulting SVG, or connect the local agent. Applying a reply takes one undo step.</p>`)
     const groups=[
       ['Draw',Object.values(tools).map(([,name,key])=>[name,key])],

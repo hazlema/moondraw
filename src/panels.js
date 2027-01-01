@@ -55,9 +55,7 @@ export const panelMethods={
   },
   refresh() {
     const focus=this.root.activeElement
-    const title=this.$('.title')
-    title.querySelector('span').textContent=this.title+'.svg'
-    title.classList.toggle('dirty',this.current!==this.saved)
+    this.renderPages()
     if (this.options.standalone) document.title=`${this.title}.svg · MoonDraw`
     this.updateStatus()
     this.$('.resolution').textContent=`${round(this.page.w,2)} × ${round(this.page.h,2)} px`
@@ -87,6 +85,7 @@ export const panelMethods={
       rulers:this.rulers,transparent:this.transparent})[key]
   },
   disabled(key) {
+    if (key==='close-page') return this.pages.length<=1
     const nodes=this.selected(),single=nodes.length===1?nodes[0]:null
     if (key==='undo') return !this.undoStack.length
     if (key==='redo') return !this.redoStack.length

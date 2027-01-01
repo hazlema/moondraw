@@ -1,6 +1,6 @@
 import css from './studio.css'
 import starling from '../examples/Starling.svg'
-import {svg,attrs,esc,pt,clamp,frameType,frameBase,nameOf,isShape} from './svg.js'
+import {svg,attrs,esc,clamp,frameType,frameBase,nameOf,isShape} from './svg.js'
 import {documentMethods} from './document.js'
 import {gridMethods,gridDefaults,snapDefaults} from './grid.js'
 import {layerMethods} from './layers.js'
@@ -11,6 +11,8 @@ import {tools,menus,shell,shortcuts,button,icon,alignments} from './shell.js'
 import {panelMethods} from './panels.js'
 import {fileMethods} from './files.js'
 import {agentMethods} from './agent.js'
+import {settingsMethods} from './agent-settings.js'
+import {bindPageFields,pageMethods,pageState} from './pages.js'
 
 export {localAgent} from './agent.js'
 export {starling}
@@ -29,19 +31,16 @@ export class SvgEditor {
       document.fonts.add(face)
       face.load().then(()=>{if(this.art && !this.dead)this.renderGrid()}).catch(()=>{})
     }
-    this.root.innerHTML='<style>'+css+'</style>'+shell()
+    this.root.innerHTML='<style>'+css+'</style>'+shell(options.standalone)
     this.app=this.$('.app')
     this.view=this.$('.view')
     this.app.classList.toggle('embedded',!options.standalone)
-    this.serial=this.epoch=this.loadToken=0
-    this.scale=1
-    this.pan=pt(0,0)
+    this.serial=this.pageSerial=this.loadToken=0
+    this.pages=[]
+    this.activePage=pageState()
     this.rulers=true
-    this.transparent=false
     this.grid={...gridDefaults}
     this.snap={...snapDefaults}
-    this.selection=[]
-    this.expanded=new Set()
     this.handles=[]
     this.hints=[]
     this.style={fill:'#ff765f',stroke:'none','stroke-width':2,opacity:1}
@@ -54,19 +53,20 @@ export class SvgEditor {
     this.fontSize=42
     this.font='sans-serif'
     this.ratio=false
-    this.historyTab=false
-    this.property='style'
     this.agentMode=options.agent?'connected':'manual'
     this.events=new AbortController()
     const {signal}=this.events
     this.loadPrefs()
+    this.loadAgentSettings()
     this.bind()
     this.installPointer()
     this.installLayers()
     this.installFiles()
+    this.installPages()
     this.installAgent()
     this.resize=new ResizeObserver(()=>{
       if (!this.art || this.dead) return
+      this.revealPage()
       if (this.fitted || !this.view.clientWidth) this.fit()
       else this.renderView()
     })
@@ -102,14 +102,7 @@ export class SvgEditor {
     this.started=true
     let draft
     try {draft=JSON.parse(localStorage.getItem(this.options.recovery))} catch {}
-    if (draft?.svg) {
-      try {
-        await this.load(draft.svg,{name:draft.name})
-        if (draft.dirty) {this.saved=null;this.storeDraft()}
-        this.refresh()
-        return
-      } catch {this.notice('Could not reopen the last drawing.')}
-    }
+    if (this.restorePages(draft)) return
     await this.load(starling,{name:'Starling'})
   }
   destroy() {
@@ -117,7 +110,7 @@ export class SvgEditor {
     this.loadToken++
     this.resize.disconnect()
     this.events.abort()
-    this.stopAgent()
+    for (const page of this.pages) this.stopAgent(page)
     this.clearProof()
     clearTimeout(this.tipTimer)
     clearTimeout(this.toastTimer)
@@ -362,6 +355,8 @@ export class SvgEditor {
       return this.menu(compact?[...Object.keys(menus).filter(k=>k!=='File').map(k=>['menu-'+k,k+'…','chevron-right']),null,...menus.File]:menus[name],anchor)
     }
     if (key.startsWith('tool-')) return this.switchTool(key.slice(5))
+    if (key.startsWith('page-')) return this.selectPage(+key.slice(5))
+    if (key.startsWith('close-page-')) return this.closePage(+key.slice(11))
     if (key.startsWith('tab-')) {this.property=key.slice(4);this.refresh();return}
     if (key.startsWith('align-')) return this.align(key.slice(6))
     if (key.startsWith('swatch-')) return this.setStyle(key.slice(7),trigger.dataset.color)
@@ -377,10 +372,14 @@ export class SvgEditor {
       case 'close': break
       case 'cancel-modal': this.$('dialog').close();break
       case 'escape': this.escape();break
+      case 'add-page':this.addPage();break
+      case 'duplicate-page':this.addPage(true);break
+      case 'close-page':this.closePage(this.pages.indexOf(this.activePage));break
+      case 'pageMenu':this.pageMenu(anchor);break
       case 'new': case 'document': this.documentDialog(key==='new');break
       case 'open': this.$('.open-file').click();break
       case 'place': this.$('.place-file').click();break
-      case 'sample': this.replaceDocument(()=>this.load(starling,{name:'Starling'}));break
+      case 'sample': this.openDrawing(starling,{name:'Starling'});break
       case 'save': this.save();break
       case 'export': this.exportDialog();break
       case 'rename': this.renameLayer();break
@@ -451,10 +450,12 @@ export class SvgEditor {
       case 'discard-request':this.stopAgent();this.notice('Request discarded.');break
       case 'agent':this.$('.ask input').focus();break
       case 'agentMenu':this.agentMenu(anchor);break
-      case 'manual':case 'connected':this.agentMode=key;this.syncAgent();break
+      case 'agent-settings':this.agentSettings();break
+      case 'manual':case 'connected':this.setAgentMode(key);break
       case 'help':case 'about':case 'guide':this.help(key);break
       default:if (/^zoom\d+$/.test(key)) this.zoom(+key.slice(4)/100/this.scale)
     }
   }
 }
-Object.assign(SvgEditor.prototype,documentMethods,gridMethods,layerMethods,overlayMethods,pointerMethods,panelMethods,fileMethods,agentMethods)
+bindPageFields(SvgEditor.prototype)
+Object.assign(SvgEditor.prototype,documentMethods,gridMethods,layerMethods,overlayMethods,pointerMethods,panelMethods,fileMethods,agentMethods,pageMethods,settingsMethods)

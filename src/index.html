@@ -13,10 +13,11 @@
 <main aria-label="MoonDraw"></main>
 <script>/*bundle*/</script>
 <script>
+const localProviders=document.querySelector('#moondraw-providers')
 const studio=new MoonDraw.SvgEditor(document.querySelector('main'), {
   standalone:true, recovery:'moondraw-local',
-  agentName:'Codex',
-  agent: document.querySelector('meta[name="moondraw-provider"]') ? MoonDraw.localAgent : undefined
+  providers:localProviders?JSON.parse(localProviders.textContent):undefined,
+  agent:localProviders?MoonDraw.localAgent:undefined
 })
 studio.start()
 </script>
