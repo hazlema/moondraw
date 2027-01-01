@@ -9,6 +9,9 @@ import {pointerMethods} from './pointer.js'
 import {operations} from './paths.js'
 import {tools,menus,shell,shortcuts,button,icon,alignments} from './shell.js'
 import {panelMethods} from './panels.js'
+import {textMethods} from './text.js'
+import {defaultType} from './text-layout.js'
+import {loadPalette,addCurrentSwatch,editSwatches} from './swatches.js'
 import {fileMethods} from './files.js'
 import {placeMethods} from './place.js'
 import {agentMethods} from './agent.js'
@@ -51,13 +54,13 @@ export class SvgEditor {
     this.hints=[]
     this.style={fill:'#ff765f',stroke:'none','stroke-width':2,opacity:1}
     this.paintTarget='fill'
+    this.palette=loadPalette()
     this.radius=0
     this.smooth=1.8
     this.tips=5
     this.inner=45
     this.sides=6
-    this.fontSize=42
-    this.font='sans-serif'
+    this.typeDefaults={...defaultType}
     this.ratio=false
     this.agentMode=options.agent?'connected':'manual'
     this.events=new AbortController()
@@ -79,10 +82,15 @@ export class SvgEditor {
     this.resize.observe(this.view)
     window.addEventListener('blur',()=>{
       this.space=false
-      // A native color picker can temporarily take focus from the window.
-      if (!this.$('.fill-editor') && this.root.activeElement?.type!=='color') this.closePopup()
+      // Native color pickers and font permission prompts can move focus.
+      if (!this.$('.fill-editor,.font-source button:disabled') && this.root.activeElement?.type!=='color') this.closePopup()
     },{signal})
-    document.addEventListener('pointerdown',e=>{if(!e.composedPath().includes(this.host)) this.closePopup()},{signal})
+    document.addEventListener('pointerdown',e=>{
+      if (!e.composedPath().includes(this.host)) {
+        this.closePopup()
+        this.finishText()
+      }
+    },{signal})
     if (options.standalone) {
       window.addEventListener('keydown',e=>{
         if (e.target===document.body || e.target===document.documentElement) this.key(e)
@@ -143,14 +151,15 @@ export class SvgEditor {
             ['major','minor'].includes(key) && /^#[\da-f]{6}$/i.test(v)) this[name][key]=v
       }
       if (typeof data.rulers==='boolean') this.rulers=data.rulers
+      this.palette=loadPalette(data.palette)
     } catch {}
   }
   savePrefs() {
     if (!this.options.recovery) return
     try {
-      const {grid,snap,rulers}=this
-      localStorage.setItem(this.options.recovery+'.prefs',JSON.stringify({grid,snap,rulers}))
-    } catch {}
+      const {grid,snap,rulers,palette}=this
+      localStorage.setItem(this.options.recovery+'.prefs',JSON.stringify({grid,snap,rulers,palette}))
+    } catch {return false}
   }
   notice(message) {
     const toast=this.$('.toast')
@@ -248,6 +257,7 @@ export class SvgEditor {
     app.addEventListener('click',e=>{
       const btn=e.target.closest('[data-cmd]')
       const row=e.target.closest('[data-layer]')
+      if (this.typing && (row || e.target.closest('[data-time],.ask'))) this.finishText()
       if (btn) {
         if (row) return this.layerToggle(row.dataset.layer,btn.dataset.cmd)
         const cmd=btn.dataset.cmd
@@ -353,6 +363,7 @@ export class SvgEditor {
   }
   escape() {
     if (!this.$('.popup').hidden) return this.closePopup()
+    if (this.typing) return this.finishText(false)
     if (this.drag || this.pen) return this.cancelGesture()
     if (this.tool==='node' && this.nodeIndex) {this.nodeIndex=null;return this.refresh()}
     if (this.inside) return this.finishInside()
@@ -368,6 +379,8 @@ export class SvgEditor {
     const anchor=trigger?.closest('.popup')?this.anchor:trigger
     if (key==='gradient') return this.$('.gradient-editor')?.requestSubmit()
     this.closePopup()
+    if (this.typing && !/^(?:swatch-|paint-|palette-|zoom|fit$|actual$|sidebar$|grid$|snap$|rulers$|close$)/.test(key))
+      this.finishText()
     if (key.startsWith('menu-')) {
       const name=key.slice(5)
       const compact=trigger.classList.contains('brand') && this.host.clientWidth<805
@@ -378,7 +391,10 @@ export class SvgEditor {
     if (key.startsWith('close-page-')) return this.closePage(+key.slice(11))
     if (key.startsWith('tab-')) {this.property=key.slice(4);this.refresh();return}
     if (key.startsWith('align-')) return this.align(key.slice(6))
-    if (key.startsWith('swatch-')) return this.setStyle(key.slice(7),trigger.dataset.color)
+    if (key.startsWith('swatch-')) {
+      if (e?.detail) this.view.focus({preventScroll:true})
+      return this.setStyle(key.slice(7),trigger.dataset.color)
+    }
     if (key.startsWith('paint-')) {
       if (key==='paint-target') {
         this.paintTarget=this.paintTarget==='fill'?'stroke':'fill'
@@ -390,6 +406,8 @@ export class SvgEditor {
     switch (key) {
       case 'close': break
       case 'cancel-modal': this.$('dialog').close();break
+      case 'palette-add':addCurrentSwatch(this);break
+      case 'palette-edit':editSwatches(this);break
       case 'escape': this.escape();break
       case 'add-page':this.addPage();break
       case 'duplicate-page':this.addPage(true);break
@@ -481,4 +499,4 @@ export class SvgEditor {
   }
 }
 bindPageFields(SvgEditor.prototype)
-Object.assign(SvgEditor.prototype,documentMethods,gridMethods,layerMethods,overlayMethods,pointerMethods,panelMethods,fileMethods,placeMethods,agentMethods,pageMethods,settingsMethods)
+Object.assign(SvgEditor.prototype,documentMethods,gridMethods,layerMethods,overlayMethods,pointerMethods,panelMethods,textMethods,fileMethods,placeMethods,agentMethods,pageMethods,settingsMethods)

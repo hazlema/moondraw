@@ -16,7 +16,12 @@
 const localProviders=document.querySelector('#moondraw-providers')
 const studio=new MoonDraw.SvgEditor(document.querySelector('main'), {
   standalone:true, recovery:'moondraw-local',
+  desktopSave:localProviders?.hasAttribute('data-save-dialog'),
   providers:localProviders?JSON.parse(localProviders.textContent):undefined,
+  listFonts:localProviders?async()=>{
+    const response=await fetch('/fonts',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',redirect:'error'})
+    return response.ok?(await response.json()).families:[]
+  }:undefined,
   agent:localProviders?MoonDraw.localAgent:undefined
 })
 studio.start()

@@ -151,6 +151,7 @@ export const agentMethods={
       ids:[],stamp:this.requestState([]),target:this.pictureTarget(place),epoch:this.epoch}
   },
   async ask(prompt,place) {
+    this.finishText()
     if (this.pending || this.waiting) throw Error('Finish the current request first.')
     const owner=this.activePage,manual=place?.manual || this.agentMode==='manual'
     const config=this.agentConfig(),provider=this.providers?.find(p=>p.id===config.provider)
@@ -162,7 +163,7 @@ export const agentMethods={
       if (owner.pending!==task) return
       session.label=task.label
       if (manual) {
-        if (owner===this.activePage && !this.$('dialog').open && !this.$('.fill-editor')) this.manual(session)
+        if (owner===this.activePage && !this.typing && !this.$('dialog').open && !this.$('.fill-editor')) this.manual(session)
         else owner.waiting={session}
         return
       }
@@ -178,7 +179,7 @@ export const agentMethods={
       }
       const reply=await this.options.agent({...session.request,...config,signal:task.controller.signal})
       if (owner.pending!==task) return
-      if (owner!==this.activePage || this.drag || this.pen || this.$('dialog').open || this.$('.fill-editor')) {
+      if (owner!==this.activePage || this.drag || this.pen || this.typing || this.$('dialog').open || this.$('.fill-editor')) {
         readReply(reply)
         owner.waiting={session,reply}
         this.notice(owner===this.activePage?'Reply ready. Choose '+resumeLabel(owner.waiting)+' when you’re ready.':owner.title+' is ready to review.')

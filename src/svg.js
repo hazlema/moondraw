@@ -154,7 +154,9 @@ export function parseArt(source, {agent=false} = {}) {
       el.setAttribute(k,v)
     }
     for (const a of node.attributes) {
-      if (a.name === 'inkscape:label') { if (!node.hasAttribute('aria-label')) accept('aria-label',a.value) }
+      if (a.name==='xml:space' && ['preserve','default'].includes(a.value))
+        el.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space',a.value)
+      else if (a.name === 'inkscape:label') { if (!node.hasAttribute('aria-label')) accept('aria-label',a.value) }
       else if (a.name!=='style' && (!a.namespaceURI || a.name==='xlink:href')) accept(a.localName,a.value)
     }
     if (node.hasAttribute('style')) {

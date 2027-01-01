@@ -91,6 +91,7 @@ export const gridMethods={
     const {scale,pan,page}=this
     this.$('.paper').style.cssText=`left:${pan.x}px;top:${pan.y}px;width:${page.w*scale}px;height:${page.h*scale}px;`
     this.$('[data-zoom]').textContent=round(scale*100,scale<.1?2:0)+'%'
+    this.positionText()
     this.updatePrompt()
     this.renderGrid()
     this.renderOverlay()

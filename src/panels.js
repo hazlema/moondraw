@@ -1,5 +1,8 @@
 import {esc,round,clamp,refId,localMatrix,corners,pointsBox,nameOf,hidden,list,frameType,frameBase,insideFrame,isShape} from './svg.js'
-import {button,icon,tools,palette,alignments} from './shell.js'
+import {button,icon,tools,alignments} from './shell.js'
+import {normColor,plainColor} from './colors.js'
+import {swatchNavigation} from './swatches.js'
+import {renderTypeControls} from './type-controls.js'
 import {layerChildren,canContain,clipTarget} from './layers.js'
 import {operations,bounds} from './paths.js'
 import {readShape,reshape} from './shapes.js'
@@ -9,15 +12,10 @@ import {effectNames,effectAttrs,readEffects,changeEffect,hasSavedEffects} from '
 
 export const numeral=(key,label,value,unit='',step=1,min=-1e6,max=1e6,title=label||key)=>`<label class="number"><span>${esc(label)}</span><input aria-label="${esc(title)}" type="number" min="${min}" max="${max}" step="${step}" data-field="${key}" ${value===null?'placeholder="—" aria-description="Mixed values" data-tip="Mixed values"':`value="${round(value,2)}"`}><em>${esc(unit)}</em></label>`
 export const optionList=(items,value)=>Object.entries(items).map(([key,label])=>`<option value="${esc(key)}" ${key===value?'selected':''}>${esc(label)}</option>`).join('')
-const plainColor=value=>typeof value==='string' && (value==='none' || CSS.supports('color',value))
-const normColor=value=> {
-  if (!value || value==='none') return 'none'
-  if (!plainColor(value)) return null
-  const c=document.createElement('canvas').getContext('2d')
-  c.fillStyle=value
-  return c.fillStyle
+const colorOf=value=> {
+  const color=normColor(value)
+  return /^#[a-f0-9]{6}$/i.test(color)?color:'#9581fb'
 }
-const colorOf=value=>/^#[a-f0-9]{6}$/i.test(normColor(value)) ? normColor(value) : '#9581fb'
 const commonValue=values=>values.every(v=>v===values[0])?values[0]:null
 const none='linear-gradient(135deg, white 45%,#ea4562 46% 54%,white 55%)'
 const check=(key,label,val)=>`<label class="check"><input type="checkbox" data-setting="${key}" ${val?'checked':''}>${esc(label)}</label>`
@@ -129,6 +127,11 @@ export const panelMethods={
   updateStatus() {
     const name=tools[this.tool]
     if (!name) return
+    if (this.typing) {
+      this.$('.status').innerHTML=this.typing.run?'<b>Text segment</b>Enter to finish. Esc to cancel.':
+        '<b>Text</b>Enter for a new line. Ctrl+Enter or Cmd+Enter to finish. Esc to cancel.'
+      return
+    }
     if (this.tool==='node' && this.nodeSelection.length) {
       const count=this.nodeSelection.length
       this.$('.status').innerHTML=`<b>${count} ${count===1?'node':'nodes'} selected</b>Drag a selected node to move. Shift-click to toggle. Esc clears the selection.`
@@ -139,7 +142,6 @@ export const panelMethods={
   refresh() {
     const focus=this.root.activeElement
     this.renderPages()
-    if (this.options.standalone) document.title=`${this.title}.svg · MoonDraw`
     this.updateStatus()
     this.$('.resolution').textContent=`${round(this.page.w,2)} × ${round(this.page.h,2)} px`
     this.updatePrompt()
@@ -156,7 +158,7 @@ export const panelMethods={
     this.renderLayers()
     this.renderInspector()
     this.renderOverlay()
-    // Sidebar rows and swatches are rebuilt here. If the clicked element
+    // Sidebar rows and fields are rebuilt here. If the clicked element
     // disappears, shortcuts should still belong to this editor instance.
     if (focus && (!focus.isConnected || focus.disabled) && !this.$('dialog').open)
       this.view.focus({preventScroll:true})
@@ -198,7 +200,7 @@ export const panelMethods={
   },
   renderOptions() {
     const shape=this.selectedShape()
-    const kind=shape?.type || this.tool
+    const kind=this.textTarget()?'text':shape?.type || this.tool
     const name=kind==='circle'?['circle','Circle']:tools[kind]
     this.$('.tool-name').innerHTML=icon(name[0],17)+' '+name[1]
     const wrap=this.$('.tool-options')
@@ -220,14 +222,11 @@ export const panelMethods={
       return
     }
     delete wrap.dataset.shape
+    if (kind==='text') return renderTypeControls(this,wrap)
     const field=(key,name,value,min,max)=>`<label>${name}<input type="number" data-field="${key}" value="${value}" min="${min}" max="${max}"></label>`
-    const el=this.selected()[0]
-    const text=el?.localName==='text'?el:null
     const content=({
       pencil:field('smooth','Smoothing',this.smooth,.1,12),
-      node:button('corner-node',null,'Make corner','','Corner')+button('smooth-node',null,'Smooth node','','Smooth')+button('delete-node','trash-2','Delete node'),
-      text:`<label><select data-field="font-family" aria-label="Font family">${optionList({'sans-serif':'Sans serif',serif:'Serif',monospace:'Monospace',cursive:'Cursive'},text?.getAttribute('font-family')||this.font)}</select></label>`+
-        field('font-size','Size',parseFloat(text?.getAttribute('font-size'))||this.fontSize,1,2048)
+      node:button('corner-node',null,'Make corner','','Corner')+button('smooth-node',null,'Smooth node','','Smooth')+button('delete-node','trash-2','Delete node')
     })[this.tool] || ''
     wrap.innerHTML=content?content+'<i class="sep"></i>':''
   },
@@ -313,9 +312,44 @@ export const panelMethods={
     if (gradient) return gradientCSS(gradient) || '#9899a2'
     return plainColor(value)?value:'#9899a2'
   },
-  swatches(target) {
-    const current=normColor(this.displayStyle()[target])
-    return `<div class="swatches">${palette.map(c=>`<button data-cmd="swatch-${target}" data-color="${c}" aria-label="${c==='none'?'No paint':c}" data-tip="${c==='none'?'No paint':c}" style="background:${this.paintCSS(c)}" class="${current===c?'chosen':''}"></button>`).join('')}</div>`
+  renderSwatches(host,target,value,sidebar=false) {
+    // Keep long palettes mounted and scrolled to the same row while painting.
+    let grid=host.querySelector('.swatches')
+    if (!grid) {
+      host.insertAdjacentHTML('beforeend',`<div class="subhead swatch-head">Swatches
+        ${sidebar?button('paint-target','chevron-down','Switch between fill and stroke','','Fill',13):''}
+        <span class="spacer"></span>
+        ${button('palette-add','plus','Add to swatches','','',16)}
+        ${button('palette-edit','swatch-book','Edit swatches','','Edit',14)}
+      </div><div class="swatches"></div>`)
+      grid=host.lastElementChild
+      swatchNavigation(grid)
+    }
+    const current=normColor(value)
+    const add=host.querySelector('[data-cmd=palette-add]')
+    add.ariaLabel=add.dataset.tip=refId(value)?'Add gradient colors to swatches':'Add current '+target+' to swatches'
+    add.disabled=current==='none'
+    if (grid.palette!==this.palette || grid.dataset.target!==target) {
+      if (sidebar) host.querySelector('[data-cmd=paint-target] span').textContent=target==='fill'?'Fill':'Stroke'
+      grid.palette=this.palette
+      grid.dataset.target=target
+      grid.innerHTML=['none',...this.palette].map(c=>`<button tabindex="-1" data-cmd="swatch-${target}" data-color="${c}" aria-label="${c==='none'?'No paint':c}" data-tip="${c==='none'?'No paint':c}" style="background:${c==='none'?none:c}"></button>`).join('')
+    }
+    const previous=grid.querySelector('.chosen')
+    const index=this.palette.indexOf(current)
+    const chosen=current==='none'?grid.firstElementChild:index>=0?grid.children[index+1]:null
+    if (previous!==chosen) {
+      previous?.classList.remove('chosen')
+      chosen?.classList.add('chosen')
+    }
+    if (!grid.contains(this.root.activeElement)) {
+      const entry=grid.querySelector('[tabindex="0"]')
+      const next=chosen || grid.firstElementChild
+      if (entry!==next) {
+        if (entry) entry.tabIndex=-1
+        next.tabIndex=0
+      }
+    }
   },
   renderInspector() {
     const wrap=this.$('.inspector')
@@ -326,12 +360,12 @@ export const panelMethods={
         const name=val==='none'?'None':refId(val)?'Gradient':(normColor(val)||val).toUpperCase()
         return `<div class="chip"><button class="swatch" data-cmd="paint-${k}" data-tip="Choose ${k}" aria-label="Choose ${k}" style="background:${this.paintCSS(val)}"></button><input type="text" data-field="${k}" aria-label="${k} value" value="${esc(name)}" spellcheck="false"><button class="more" data-cmd="paint-${k}" aria-label="Edit ${k}">${icon('chevron-down',13)}</button></div>`
       }
-      wrap.innerHTML=`<div class="prop"><span>Fill</span>${chip('fill')}${button('swap','arrow-down-up','Swap fill and stroke  X','class="plain"','',15)}</div>
+      if (!wrap.querySelector('.paint-fields')) wrap.innerHTML='<div class="paint-fields"></div>'
+      wrap.firstElementChild.innerHTML=`<div class="prop"><span>Fill</span>${chip('fill')}${button('swap','arrow-down-up','Swap fill and stroke  X','class="plain"','',15)}</div>
         <div class="prop"><span>Stroke</span>${chip('stroke')}${numeral('stroke-width','',parseFloat(current['stroke-width']),'px',.5,0,500)}</div>
         <div class="prop"><span>Opacity</span><input type="range" data-field="opacity" aria-label="Opacity" min="0" max="100" value="${round(current.opacity*100)}">
-          ${numeral('alpha','',current.opacity*100,'%',1,0,100)}</div>
-        <div class="subhead">Swatches${button('paint-target','chevron-down','Switch between fill and stroke','',this.paintTarget==='fill'?'Fill':'Stroke',13)}</div>
-        ${this.swatches(this.paintTarget)}`
+          ${numeral('alpha','',current.opacity*100,'%',1,0,100)}</div>`
+      this.renderSwatches(wrap,this.paintTarget,current[this.paintTarget],true)
     } else if (this.property==='transform') {
       const b=this.box()
       if (!b) {
@@ -399,10 +433,7 @@ export const panelMethods={
     } else if (k==='stroke-width') this.setStyle(k,v)
     else if (k==='alpha' || k==='opacity') this.setStyle('opacity',v/100)
     else if (this.effectType && Object.hasOwn(effectAttrs,k)) changeEffect(this,this.effectType,{key:k,value:v})
-    else if (['font-size','font-family'].includes(k)) {
-      this[k==='font-size'?'fontSize':'font']=v
-      if (this.selected()[0]?.localName==='text') this.setStyle(k,v)
-    } else if (k==='smooth') this.smooth=v
+    else if (k==='smooth') this.smooth=v
   },
   paintPopup(k,anchor) {
     this.paintTarget=k
@@ -416,10 +447,13 @@ export const panelMethods={
     pad.className='pad paint-pad'
     const solid=document.createElement('div')
     solid.innerHTML=`<label class="paint-color">${targets.length?'Color':'Solid '+k}<input type="color" aria-label="Solid color" data-field="${k}"
-      value="${original?.nodes[0]?.color || colorOf(value)}"></label>${this.swatches(k)}`
+      value="${original?.nodes[0]?.color || colorOf(value)}"></label>`
+    this.renderSwatches(solid,k,value)
+    const revealColor=()=>solid.querySelector('.chosen')?.scrollIntoView({block:'nearest'})
     if (!targets.length) {
       pad.append(solid)
-      return this.popup(pad,anchor)
+      this.popup(pad,anchor)
+      return revealColor()
     }
     pad.classList.add('fill-editor')
     const panelId=this.fresh()
@@ -444,6 +478,7 @@ export const panelMethods={
       const content=index===1?gradient:solid
       if (panel.firstChild!==content) panel.replaceChildren(content)
       panel.setAttribute('aria-labelledby',tabs[index].id)
+      if (content===solid) revealColor()
       tabs[index].focus({preventScroll:true})
     }
     tabs.forEach((tab,i)=>tab.onclick=()=>show(i))

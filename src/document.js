@@ -1,6 +1,7 @@
 import {svg, xml, attrs, newArt, artBox, parseArt, ensureIds, list, matrix, localMatrix, setMatrix, moveTo, inOrder,
   inherited, defs, remap, frameType, contents, insideFrame, frameBase, collectRefs, clamp, round, drawable,maxSVG} from './svg.js'
 import {booleanResult,operations,unionBox,bounds} from './paths.js'
+import {layoutText,minimumFrame,setTextFrame} from './text-layout.js'
 
 export const documentMethods = {
   fresh(art=this.art) {
@@ -33,13 +34,13 @@ export const documentMethods = {
   },
   exportSVG() { return xml(this.art) },
   snapshot() {
-    return {svg:this.current,title:this.title,ids:[...this.selection],nodeSelection:this.nodeSelection,inside:this.inside,group:this.focusGroup}
+    return {svg:this.current,ids:[...this.selection],nodeSelection:this.nodeSelection,inside:this.inside,group:this.focusGroup}
   },
   restore(state) {
     const previous=this.art.getAttribute('viewBox')
     this.useArt(new DOMParser().parseFromString(state.svg,'image/svg+xml').documentElement)
     this.current=state.svg
-    this.title=state.title
+    if (state.title!==undefined) this.title=state.title
     this.inside=state.inside
     this.focusGroup=state.group
     this.select(state.ids.map(id=>this.find(id)),false)
@@ -57,7 +58,7 @@ export const documentMethods = {
     // restore, save and reload all serialize the same document.
     ensureIds(this.art,()=>this.fresh())
     this.current=this.exportSVG()
-    if (this.current===before.svg && this.title===before.title) { this.refresh(); return false }
+    if (this.current===before.svg && before.title===undefined) { this.refresh(); return false }
     if (this.current.length>maxSVG/3 && new Blob([this.current]).size>maxSVG) {
       this.restore(before)
       this.notice('That would take the SVG over 24 MB. Use a smaller picture.')
@@ -81,22 +82,30 @@ export const documentMethods = {
     return true
   },
   edit(label,fn) {
-    const before=this.snapshot()
+    this.finishText()
+    const before=this.snapshot(),title=this.title
     try { fn() }
     catch (err) {
+      this.title=title
       if (this.exportSVG()!==before.svg) this.restore(before)
       this.notice(err.message || 'Unable to edit the drawing.')
       return false
     }
+    // Only a rename belongs in title history. Undoing artwork after a save
+    // should keep the filename the user chose.
+    if (this.title!==title) before.title=title
     return this.commit(label,before)
   },
   undo(redo=false) {
+    this.finishText()
     this.cancelGesture()
     const src=redo ? this.redoStack : this.undoStack
     const dest=redo ? this.undoStack : this.redoStack
     if (!src.length) return
     const last=src.pop()
-    dest.push({...this.snapshot(),label:last.label})
+    const reverse={...this.snapshot(),label:last.label}
+    if (last.title!==undefined) reverse.title=this.title
+    dest.push(reverse)
     this.restore(last)
     this.change(redo?'redo':'undo')
   },
@@ -165,6 +174,18 @@ export const documentMethods = {
       } else {
         if (value<=0 || !b[key]) throw Error('Use a positive size.')
         const f=clamp(value/b[key],.0001,10000)
+        const el=this.textTarget(),frame=el && minimumFrame(el)
+        if (frame && !this.ratio) {
+          // The inspector uses document axes. A rotated box can still be
+          // reflowed along its own axes using its on-canvas handles.
+          const pose=matrix(el,this.art)
+          if (Math.abs(pose.b)+Math.abs(pose.c)<1e-8 && pose.a>0 && pose.d>0) {
+            frame[key]=value/(key==='w'?pose.a:pose.d)
+            setTextFrame(el,frame)
+            layoutText(this,el)
+            return
+          }
+        }
         m=m.translate(b.x,b.y).scale(this.ratio||key==='w'?f:1,this.ratio||key==='h'?f:1).translate(-b.x,-b.y)
       }
       this.transform(this.baselines(),m)
@@ -368,6 +389,14 @@ export const documentMethods = {
         .filter(n=>n.closest('defs')===el.closest('defs') && !this.locked(n))
     })
   },
+  editPaint(label,apply) {
+    if (!this.typing) return this.edit(label,apply)
+    // Include paint and any new gradient definitions in the text draft.
+    apply()
+    this.typing.styled=true
+    this.refresh()
+    this.typing.input.focus({preventScroll:true})
+  },
   setStyle(k,v) {
     if (!this.selection.length) {
       this.style[k]=v
@@ -375,9 +404,9 @@ export const documentMethods = {
       this.refresh()
       return
     }
-    this.edit('Change '+k,()=>{
+    this.editPaint('Change '+k,()=>{
       this.requireEdit()
-      if (['rect','ellipse','pen','star','polygon','pencil','line','text'].includes(this.tool) && k in this.style)
+      if (!this.typing && ['rect','ellipse','pen','star','polygon','pencil','line','text'].includes(this.tool) && k in this.style)
         this.style[k]=v
       for (const item of this.paintTargets(k)) {
         attrs(item,{[k]:v})

@@ -1,6 +1,7 @@
 import {esc, pt, matrix, matrixString, frameType, frameBase, isShape, round, nameOf, contents, clamp} from './svg.js'
 import {editGeometry,bounds} from './paths.js'
 import {liveEdge} from './layers.js'
+import {textFrame} from './text-layout.js'
 
 const line=(a,b,color,dash='')=>`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${color}" stroke-dasharray="${dash || 'none'}"/>`
 const dot=(p,r,fill,stroke)=>`<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>`
@@ -11,6 +12,7 @@ const label=(x,y,message,bg='#534482')=>{
   return `<g transform="translate(${x} ${y})"><rect x="${-width/2}" y="-10" width="${width}" height="20" rx="4" fill="${bg}"/><text text-anchor="middle" y="3.8">${esc(message)}</text></g>`
 }
 const blue='#79acff', light='#ecf5ff'
+const resizeHandles=[[0,0,'nwse'],[2,0,'nesw'],[0,2,'nesw'],[2,2,'nwse'],[0,1,'ew'],[2,1,'ew'],[1,0,'ns'],[1,2,'ns']]
 export const overlayMethods={
   // Render a pending mark in the same coordinate system as its future
   // parent. The preview stays outside the document and its undo history.
@@ -66,6 +68,23 @@ export const overlayMethods={
     const start=this.screen(pt(m.e,m.f)), s=this.scale
     return `<path transform="matrix(${s*m.a} ${s*m.b} ${s*m.c} ${s*m.d} ${start.x} ${start.y})" d="${esc(el.localName==='path'?el.getAttribute('d'):this.shapePath(el))}" fill="none" stroke="${color}" stroke-width="1.4" vector-effect="non-scaling-stroke"/>`
   },
+  textOutline(el,b) {
+    const m=matrix(el,this.art)
+    const point=(col,row)=>this.screen(m.transformPoint(pt([b.x,b.cx,b.r][col],[b.y,b.cy,b.b][row])))
+    const points=[[0,0],[2,0],[2,2],[0,2]].map(([col,row])=>point(col,row))
+    let str='<polygon fill="none" stroke="'+blue+'" points="'+points.map(p=>p.x+','+p.y).join(' ')+'"/>'
+    if (this.drag && !['reflow','rotate'].includes(this.drag.kind)) return str
+    const top=point(1,0),length=Math.hypot(m.c,m.d) || 1
+    const rot=pt(top.x-24*m.c/length,top.y-24*m.d/length)
+    this.handles.push({...rot,kind:'rotate',cursor:'grab'})
+    str+=line(top,rot,blue)+dot(rot,4.3,'#fff','#466ed1')
+    for (const [col,row,cursor] of resizeHandles) {
+      const p=point(col,row)
+      str+=square(p,3.5,light,'#497de1')
+      this.handles.push({...p,col,row,kind:'reflow',cursor:cursor+'-resize'})
+    }
+    return str
+  },
   nodeSVG(el) {
     const m=matrix(el,this.art)
     const at=p=>this.screen(m.transformPoint(pt(p.x,p.y)))
@@ -102,7 +121,14 @@ export const overlayMethods={
       crumb.textContent=(this.inside?'Inside ':'Editing ')+nameOf(frame)+'  ×'
     }
     if (!d && this.hover && !this.selection.includes(this.hover) && this.find(this.hover)) str+=this.objectOutline(this.find(this.hover),'#99c0ff91')
-    if (mode==='node' && nodes.length===1 && isShape(nodes[0])) {
+    const text=this.textTarget(),textBox=text && textFrame(text)
+    if (this.typing || d?.kind==='text-box') {
+      if (d?.area) {
+        const b=this.screenBox(d.area)
+        str+=box(b,blue,'#6599ff12','4 3')+label(b.cx,b.b+19,round(d.area.w,1)+' × '+round(d.area.h,1))
+      }
+    } else if (textBox) str+=this.textOutline(text,textBox)
+    else if (mode==='node' && nodes.length===1 && isShape(nodes[0])) {
       try {str+=this.nodeSVG(nodes[0])} catch {}
     } else if (nodes.length && ['select','node','text'].includes(mode) && !this.pen) {
       const b=this.screenBox(this.box(nodes))
@@ -115,7 +141,7 @@ export const overlayMethods={
         str+=line(pt(b.cx,b.y),rot,blue)+dot(rot,4.3,'#fff','#466ed1')
         this.handles.push({...rot,kind:'rotate',cursor:'grab'})
         const xs=[b.x,b.cx,b.r], ys=[b.y,b.cy,b.b]
-        for (const [col,row,cursor] of [[0,0,'nwse'],[2,0,'nesw'],[0,2,'nesw'],[2,2,'nwse'],[0,1,'ew'],[2,1,'ew'],[1,0,'ns'],[1,2,'ns']]) {
+        for (const [col,row,cursor] of resizeHandles) {
           if ((b.w<22 && col===1) || (b.h<22 && row===1)) continue
           const p=pt(xs[col],ys[row])
           str+=square(p,3.5,light,'#497de1')

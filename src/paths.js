@@ -1,5 +1,6 @@
 // Paper is a calculator here. Its objects are transient and never own the scene.
 import paper from 'paper/dist/paper-core.js'
+import {textFrame} from './text-layout.js'
 import {svg,attrs,matrix,isShape,inOrder,inherited,round,rect,pointsBox,corners,list,hidden,frameType,frameBase,refId} from './svg.js'
 
 paper.setup([1,1])
@@ -40,6 +41,10 @@ export function bounds(el,root,painted=false) {
   const m=matrix(el,root), tilted=Math.abs(m.b)+Math.abs(m.c)>1e-8
   let b
   if (frameType(el)) b=bounds(frameBase(el),root,painted)
+  else if (!painted && el.localName==='text') {
+    const frame=textFrame(el)
+    if (frame) b=pointsBox(corners(frame).map(p=>m.transformPoint(p)))
+  }
   else if (el.localName==='g' && (tilted || painted)) {
     b=unionBox(list(el).filter(n=>!hidden(n)),root,painted)
   } else if (tilted && isShape(el)) {

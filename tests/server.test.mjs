@@ -3,9 +3,107 @@ import test from 'node:test'
 import {makeServer,codexDrawing} from '../server.mjs'
 import {openBrowser} from './driver.mjs'
 import {once} from 'node:events'
-import {mkdtemp,writeFile,rm} from 'node:fs/promises'
+import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+
+async function saveServer(t) {
+  const dir=await mkdtemp(join(tmpdir(),'moondraw-save-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  // Replace just the desktop picker. The bridge writes into a temporary folder.
+  await writeFile(join(dir,'zenity'),`#!/bin/sh
+printf '%s\\n' "$*" >> "$HOME/dialogs"
+[ -n "$CHOICE" ] || exit 1
+printf '%s\\n' "$CHOICE"
+`,{mode:0o700})
+  const env={HOME:dir,PATH:dir,DISPLAY:':99'}
+  const server=makeServer(undefined,{env})
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>{server.closeAllConnections();server.close()})
+  return {dir,env,url:'http://127.0.0.1:'+server.address().port}
+}
+
+test('Save SVG uses just one desktop chooser, adopts the written filename and respects cancellation',async t=>{
+  const {dir,env,url}=await saveServer(t)
+  const browser=await openBrowser()
+  t.after(()=>browser.close())
+  const p=await browser.newPage()
+  p.setDefaultTimeout(3000)
+  await p.addInitScript(()=>{window.showSaveFilePicker=undefined})
+  const downloads=[]
+  p.on('download',file=>downloads.push(file.suggestedFilename()))
+  await p.goto(url)
+  const svg=await p.evaluate(()=>{studio.select([studio.find('window')]);studio.move(10,5);return studio.current})
+  await p.evaluate(async()=>{
+    window.showSaveFilePicker=async()=>{throw new DOMException('Denied','NotAllowedError')}
+    await studio.save()
+    window.showSaveFilePicker=undefined
+  })
+  await assert.rejects(readFile(join(dir,'dialogs')),{code:'ENOENT'})
+  const name='Puppy & squirrel 🐿'
+  env.CHOICE=join(dir,name)
+  await p.keyboard.press('Control+s')
+  assert.ok(await p.locator('dialog').isHidden())
+  await p.waitForFunction(()=>!studio.pageDirty())
+  assert.equal(await readFile(env.CHOICE+'.svg','utf8'),svg)
+  assert.equal(await p.title(),name+'.svg · MoonDraw')
+  assert.equal(await p.locator('.page-tab span').innerText(),name+'.svg')
+  await p.evaluate(()=>studio.move(3,2))
+  env.CHOICE=''
+  await p.evaluate(()=>studio.save())
+  assert.equal(await p.title(),name+'.svg · MoonDraw')
+  assert.ok(await p.locator('.page-tab.dirty').isVisible())
+  assert.ok(await p.locator('dialog').isHidden())
+  assert.equal(await readFile(join(dir,name+'.svg'),'utf8'),svg)
+  assert.deepEqual(downloads,[])
+  const calls=(await readFile(join(dir,'dialogs'),'utf8')).trim().split('\n')
+  assert.equal(calls.length,2)
+  assert.match(calls[0],/--confirm-overwrite/)
+  assert.ok(calls[0].includes('Starling.svg'))
+  assert.ok(calls[1].includes(name+'.svg'))
+})
+
+test('desktop Save SVG only writes a picker-approved destination and guards extension collisions',async t=>{
+  const {dir,env,url}=await saveServer(t)
+  const svg='<svg xmlns="http://www.w3.org/2000/svg"><circle r="9"/></svg>'
+  const save=(name,origin=url,body=svg)=>fetch(url+'/save',{method:'POST',body,
+    headers:{Origin:origin,'Content-Type':'image/svg+xml','X-MoonDraw-Name':encodeURIComponent(name)}})
+  const existing=join(dir,'Keep.svg')
+  await writeFile(existing,'original')
+  assert.equal((await save('Draw','http://example.org')).status,403)
+  assert.equal((await save(existing)).status,400)
+  assert.equal((await save('Draw',url,'invalid')).status,400)
+  await assert.rejects(readFile(join(dir,'dialogs')),{code:'ENOENT'})
+  env.CHOICE=join(dir,'Keep')
+  assert.equal((await save('Draw')).status,409)
+  assert.equal(await readFile(existing,'utf8'),'original')
+  env.CHOICE=existing
+  const response=await save('Draw')
+  assert.equal(response.status,200)
+  assert.deepEqual(await response.json(),{name:'Keep.svg'})
+  assert.equal(await readFile(existing,'utf8'),svg)
+})
+
+test('local font listing uses PATH, accepts only same-origin requests and falls back when fontconfig is absent',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'moondraw-fonts-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const bin=join(dir,'fc-list')
+  await writeFile(bin,`#!/bin/sh
+printf 'Example Mono\\nExample Mono\\nExample Sans\\n'
+`,{mode:0o700})
+  const server=makeServer(undefined,{env:{PATH:dir}})
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>{server.closeAllConnections();server.close()})
+  const url='http://127.0.0.1:'+server.address().port
+  const list=origin=>fetch(url+'/fonts',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'})
+  assert.equal((await fetch(url+'/fonts')).status,404)
+  assert.equal((await list('http://example.org')).status,403)
+  assert.deepEqual(await (await list(url)).json(),{families:['Example Mono','Example Sans']})
+  await rm(bin)
+  assert.deepEqual(await (await list(url)).json(),{families:[]})
+})
 
 test('optional loopback service connects only on explicit request, with cancel and selection isolation',{timeout:10000},async t=>{
   const {promise:aborted,resolve:acknowledge}=Promise.withResolvers()

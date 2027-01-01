@@ -10,3 +10,4 @@ sparkles wand-sparkles hourglass panels-top-left panel-right panel-left save sen
 message-square-text focus file-image gallery-horizontal-end copy-plus move-up move-down square-plus maximize-2
 file-pen-line swatch-book hexagon external-link refresh-cw rotate-ccw-square bring-to-front send-to-back circle-dot circle-small
 arrow-down-up paperclip file-code-2 command keyboard file-down hard-drive line-squiggle baseline sun circle-alert settings zap
+bold italic underline text-align-start text-align-center text-align-end letter-spacing move-vertical search

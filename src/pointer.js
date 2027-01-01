@@ -1,6 +1,7 @@
 import {svg,pt,clamp,round,distance,offset,pointsBox,list,contents,frameType,drawable,matrix,inherited,isShape} from './svg.js'
 import {pathData,asPath,asData,editGeometry,changePoint,movePoints,removePoint,simplePath,penData,baked,nearest,bounds} from './paths.js'
 import {radialAttrs} from './shapes.js'
+import {layoutText,minimumFrame,setTextFrame,textFrame,textValue} from './text-layout.js'
 import {tools} from './shell.js'
 
 const cursors={select:'default',node:'default',text:'text',hand:'grab',zoom:'zoom-in',pipette:'copy'}
@@ -14,6 +15,7 @@ const penNode=p=>({...p,back:pt(0,0),forward:pt(0,0)})
 export const pointerMethods={
   shapePath:pathData,
   switchTool(tool) {
+    this.finishText()
     if (this.pen?.length>1) this.finishPen(false)
     this.cancelGesture()
     if (this.inside && this.tool!==tool && ['rect','ellipse','pen','star','polygon','pencil','line','text'].includes(tool))
@@ -53,6 +55,13 @@ export const pointerMethods={
   },
   pointerTarget(e,pixel) {
     const deep=e.ctrlKey || e.metaKey || this.tool==='node'
+    if (!deep && !e.shiftKey) {
+      const text=this.textTarget(),frame=text && textFrame(text)
+      if (frame) {
+        const q=matrix(text,this.art).inverse().transformPoint(this.world(pixel))
+        if (q.x>=frame.x && q.x<=frame.r && q.y>=frame.y && q.y<=frame.b) return text
+      }
+    }
     // Neither hidden contents nor the interior of an unfilled outline
     // receive SVG pointer events. Keep both draggable when selected.
     const b=this.clippedBox
@@ -135,7 +144,7 @@ export const pointerMethods={
     const handle=e=>{
       if (e.pointerType!=='touch') return
       if (e.type==='pointerdown') {
-        if (e.target.closest('button')) return
+        if (e.target.closest('button,.text-input')) return
         fingers.set(e.pointerId,this.local(e))
         if (fingers.size<2) return
         view.setPointerCapture(e.pointerId)
@@ -186,6 +195,10 @@ export const pointerMethods={
       this.view.style.cursor='grabbing'
       return
     }
+    if (this.typing) {
+      this.finishText()
+      return
+    }
     const guide=this.guideAt(pixel)
     if (guide && !handle && (this.tool==='select' || pixel.x<this.rulerSize() || pixel.y<this.rulerSize())) {
       const d=begin('guide',{...guide,old:structuredClone(this.guides)})
@@ -211,6 +224,10 @@ export const pointerMethods={
           this.nodeSelection.filter(([i,j])=>i!==handle.i || j!==handle.j):[index]
         begin('node',{handle,el,clickSelection,geometry:editGeometry(el),inverse:matrix(el,this.art).inverse(),before,targets:this.snapTargets(els)})
         this.renderOverlay()
+      } else if (handle.kind==='reflow') {
+        const el=els[0]
+        begin('reflow',{el,handle,box:textFrame(el),minHeight:minimumFrame(el).h,value:textValue(el),
+          inverse:matrix(el,this.art).inverse(),before:this.snapshot(),targets:this.snapTargets(els)})
       } else begin(handle.kind,{handle,box:this.box(),base:this.baselines(),before:this.snapshot(),targets:this.snapTargets(els)})
       return
     }
@@ -240,7 +257,12 @@ export const pointerMethods={
     }
     const targets=this.penTargets || this.snapTargets()
     const snapped=this.snapPoint(p,targets,e.altKey)
-    if (this.tool==='text') { this.editText(target?.localName==='text'?target:null,snapped);return }
+    if (this.tool==='text') {
+      const hit=target?.localName==='text'?target:this.hit(e.target,true)
+      const el=hit?.localName==='text' && (!this.inside || contents(this.find(this.inside))?.contains(hit))?hit:null
+      begin('text-box',{p:snapped,targets,el})
+      return
+    }
     if (this.tool==='pen') {
       this.penTargets=targets
       if (!this.pen) this.pen=[]
@@ -300,6 +322,16 @@ export const pointerMethods={
       this.transform(d.base,new DOMMatrix().translate(delta.x+snapped.dx,delta.y+snapped.dy))
     }
     if (d.kind==='marquee') d.area=pointsBox([d.p,p])
+    if (d.kind==='text-box') d.area=pointsBox([d.p,this.snapPoint(p,d.targets,e.altKey)])
+    if (d.kind==='reflow') {
+      const {col,row}=d.handle,b=d.box
+      const q=d.inverse.transformPoint(this.snapPoint(p,d.targets,e.altKey))
+      if (!Number.isFinite(q.x+q.y)) return
+      const x=col===0?Math.min(q.x,b.r-1):b.x,y=row===0?Math.min(q.y,b.b-1):b.y
+      const w=col===2?Math.max(1,q.x-b.x):b.r-x,h=row===1?d.minHeight:row===2?Math.max(1,q.y-b.y):b.b-y
+      setTextFrame(d.el,{x,y,w,h})
+      layoutText(this,d.el,d.value)
+    }
     if (d.kind==='node-marquee') {
       d.area=pointsBox([d.p,p])
       const b=this.screenBox(d.area)
@@ -358,6 +390,10 @@ export const pointerMethods={
     this.drag=null
     this.hints=[]
     this.view.style.cursor=cursors[this.tool]||'crosshair'
+    if (d.kind==='text-box') {
+      const box=d.area && d.area.w*this.scale>=8?d.area:null
+      return this.editText(box?null:d.el,{pos:d.p,box,click:pt(e.clientX,e.clientY)})
+    }
     if (d.kind==='guide') {
       const pixel=this.local(e)
       if (!d.changed && d.old.length<=d.i || pixel.x<this.rulerSize() || pixel.y<this.rulerSize() ||
@@ -386,7 +422,7 @@ export const pointerMethods={
         this.select([...(d.add?this.selected():[]),...hits],false)
       } else if (this.focusGroup) this.escape()
     }
-    if (d.before && d.changed) this.commit(({move:'Move',node:'Edit nodes',size:'Resize',rotate:'Rotate'})[d.kind],d.before)
+    if (d.before && d.changed) this.commit(({move:'Move',node:'Edit nodes',size:'Resize',reflow:'Resize text box',rotate:'Rotate'})[d.kind],d.before)
     else if (d.kind==='move' && !e.shiftKey && this.selection.length>1) this.select([d.target],false)
     if (d.kind==='draw' && d.preview) {
       if (d.tool==='pencil') d.preview.setAttribute('d',simplePath(d.points,this.smooth/this.scale))
@@ -468,7 +504,7 @@ export const pointerMethods={
           this.nodeIndex=[point.path.index,point.index]
         }
       })
-    } else if (el.localName==='text') this.editText(el)
+    } else if (el.localName==='text') this.editText(el,{click:pt(e.clientX,e.clientY),selectAll:true})
     else if (el.localName==='g' && deep) {
       if (frameType(el)) {
         this.pick(deep)

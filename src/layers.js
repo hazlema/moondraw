@@ -158,6 +158,13 @@ export const layerMethods={
         this.select(els,false)
       }
       this.tidy()
+      // Canvas hit testing is restricted to the active group or clip. A
+      // promoted selection needs to be draggable at its new level right away.
+      const scope=this.find(this.inside || this.focusGroup)
+      if (scope && this.selected().some(el=>el===scope || !scope.contains(el))) {
+        if (this.inside) this.$('.toast').hidden=true
+        this.inside=this.focusGroup=null
+      }
     })
   },
   unpack(frame) {
@@ -208,9 +215,24 @@ export const layerMethods={
     })
     panel.addEventListener('pointerleave',()=>this.updateStatus())
     let drag=null
+    // Rows run front to back, the reverse of SVG paint order. In the margin
+    // only root rows are anchors, even alongside an expanded folder's children.
+    const rootDrop=y=>{
+      let last
+      for (const row of panel.querySelectorAll('[data-layer]:not([data-sub])')) {
+        const el=this.find(row.dataset.layer)
+        if (!el || drag.includes(el)) continue
+        const r=row.getBoundingClientRect()
+        if (y<r.top+r.height/2) return {row,el,mode:'above',root:true}
+        last=el
+      }
+      if (last) return {row:panel.lastElementChild,el:last,mode:'below',root:true}
+    }
     const drop=e=>{
       const row=e.target?.closest('[data-layer]')
-      if (!row) return e.target?.closest('.tree') ? {el:this.art,mode:'root',row:panel} : null
+      if (!row) return e.target===panel ? rootDrop(e.clientY) : null
+      if (row.hasAttribute('data-sub') && e.clientX<row.firstElementChild.getBoundingClientRect().left)
+        return rootDrop(e.clientY)
       const el=this.find(row.dataset.layer)
       if (!el || drag?.includes(el)) return null
       const r=row.getBoundingClientRect()
@@ -223,7 +245,13 @@ export const layerMethods={
         target.id===this.inside || target!==el ? 'clip' :
         e.shiftKey && e.target.closest('.thumb') ? 'mask' :
         group && !frameType(el) ? 'into' : canContain(el) ? 'clip' : 'above'
-      return {row,el:mode==='clip'?target:el,mode}
+      // The next sibling of an expanded folder follows its entire subtree.
+      let marker=row
+      if (mode==='below' && this.expanded.has(el.id)) {
+        while (marker.nextElementSibling && el.contains(this.find(marker.nextElementSibling.dataset.layer)))
+          marker=marker.nextElementSibling
+      }
+      return {row:marker,el:mode==='clip'?target:el,mode}
     }
     const end=()=>{
       this.root.querySelectorAll('[data-drop]').forEach(n=>n.removeAttribute('data-drop'))
@@ -244,7 +272,8 @@ export const layerMethods={
       const {row,mode,el}=target
       row.dataset.drop=mode
       const tip=this.$('.drag-tip')
-      tip.textContent=({root:'Move out to top level',clip:frameType(el)==='mask'?'Add inside mask':'Clip inside',into:'Move into group',mask:'Use dragged layer as mask',above:'Move above',below:'Move below'})[mode]
+      tip.textContent=target.root?'Move to top level':
+        ({clip:frameType(el)==='mask'?'Add inside mask':'Clip inside',into:'Move into group',mask:'Use dragged layer as mask',above:'Move above',below:'Move below'})[mode]
       tip.hidden=false
       const host=this.host.getBoundingClientRect()
       tip.style.cssText=`left:${Math.min(e.clientX-host.left+12,host.width-tip.offsetWidth-8)}px;top:${e.clientY-host.top+15}px`

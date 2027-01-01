@@ -1,4 +1,4 @@
-import {svg,xml,esc,attrs,artBox,parseArt,nameOf,safeName,round} from './svg.js'
+import {xml,esc,attrs,artBox,parseArt,nameOf,safeName} from './svg.js'
 import {tools} from './shell.js'
 
 export const imageData=blob=>new Promise((resolve,reject)=>{
@@ -16,6 +16,47 @@ function download(data,name) {
   setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 export const svgBlob=s=>new Blob([s],{type:'image/svg+xml;charset=utf-8'})
+
+async function saveDrawing(editor,page,data) {
+  if (typeof window.showSaveFilePicker==='function') {
+    let file
+    try {
+      file=await window.showSaveFilePicker({
+        suggestedName:page.title+'.svg',
+        types:[{description:'SVG drawing',accept:{'image/svg+xml':['.svg']}}],
+        excludeAcceptAllOption:true
+      })
+    } catch (error) {
+      if (error.name==='AbortError' || error.name==='NotAllowedError') return
+      // Some browsers expose the picker but block it in this context.
+      if (!['SecurityError','NotSupportedError'].includes(error.name)) throw error
+    }
+    if (file) {
+      const stream=await file.createWritable()
+      try {
+        await stream.write(data)
+        await stream.close()
+      } catch (error) {
+        try {await stream.abort()} catch {}
+        throw error
+      }
+      return safeName(file.name)
+    }
+  }
+  if (editor.dead || editor.activePage!==page) return
+  if (editor.options.desktopSave) {
+    const response=await fetch('/save',{method:'POST',body:data,redirect:'error',signal:editor.events.signal,
+      headers:{'Content-Type':'image/svg+xml','X-MoonDraw-Name':encodeURIComponent(page.title)}})
+    const result=await response.json()
+    if (!response.ok) throw Error(result.error || 'Could not save the drawing.')
+    if (!result.unavailable) return result.name && safeName(result.name)
+  }
+  // A plain download may have its own Save As dialog. Don't ask twice or
+  // guess what name was chosen there.
+  download(data,page.title+'.svg')
+  return page.title
+}
+
 export async function raster(source,width,height,white=false) {
   const w=Math.ceil(width),h=Math.ceil(height)
   if (w*h>48e6 || w>16000 || h>16000 || w<1 || h<1) throw Error('Choose a smaller export size.')
@@ -67,6 +108,7 @@ export const fileMethods={
         this.storeDraft()
       },{signal})
       window.addEventListener('beforeunload',e=>{
+        this.finishText()
         if (this.pages.some(p=>p.pending || p.waiting || this.notRecovered && this.pageDirty(p))) {
           e.preventDefault()
           e.returnValue=''
@@ -129,32 +171,28 @@ export const fileMethods={
         else this.title=safeName(name)
       })})
   },
-  editText(el,pos) {
-    this.modal(el?'Edit text':'Add text',`<label class="field">Text<input autofocus type="text" name="text" required maxlength="3000" value="${esc(el?.textContent||'')}"></label>`,el?'Apply':'Add text',({text})=>{
-      this.edit(el?'Edit text':'Add text',()=>{
-        if (!el) {
-          el=svg('text',{...this.paintAttrs(),x:round(pos.x),y:round(pos.y),'font-size':this.fontSize,'font-family':this.font})
-          this.insert(el)
-        }
-        el.textContent=text
-      })
-    })
-  },
   async save() {
-    const svg=this.exportSVG(),owner=this.activePage,title=this.title
+    const owner=this.activePage
+    if (owner.saving) return
+    this.finishText()
+    const svg=this.exportSVG(),title=this.title
+    let savedTitle=title
+    owner.saving=true
     try {
       if (this.options.onSave) await this.options.onSave(svg,title)
+      else if (this.options.standalone) savedTitle=await saveDrawing(this,owner,svgBlob(svg))
       else download(svgBlob(svg),title+'.svg')
     } catch (error) {
       if (!this.dead && owner===this.activePage) this.notice(error.message||'Could not save the drawing.')
       return
-    }
-    if (this.dead || !this.pages.includes(owner)) return
+    } finally {owner.saving=false}
+    if (!savedTitle || this.dead || !this.pages.includes(owner)) return
+    // The user may have switched pages, renamed the page or kept drawing.
+    if (owner.title===title) owner.title=savedTitle
     owner.saved=svg
-    owner.savedTitle=title
+    owner.savedTitle=savedTitle
     this.storeDraft()
-    if (owner===this.activePage) this.refresh()
-    else this.renderPages()
+    this.renderPages()
   },
   exportDialog() {
     this.modal('Export drawing',`<label class="field">File name<input name="name" type="text" required value="${esc(this.title)}"></label>
@@ -184,6 +222,7 @@ export const fileMethods={
       ['Draw',Object.values(tools).map(([,name,key])=>[name,key])],
       ['Select & navigate',[['Select inside a group','Ctrl + click'],['Add to selection','Shift + click'],['Enter group or edit path','Double-click'],['Edit a layer name','F2'],['Pan','Space + drag'],['Zoom','Scroll'],['Fit canvas / selection','0 / 2'],['Toggle grid',"′"],['Ignore snapping','Hold Alt'],['Place a guide','Drag from ruler']]],
       ['Nodes',[['Select nodes','Drag a box'],['Add to selection','Shift + drag'],['Toggle one node','Shift + click'],['Select all nodes on the path','Ctrl + A'],['Clear node selection','Esc'],['Add a midpoint','Double-click segment']]],
+      ['Text',[['Label / wrapped box','T, click / drag'],['Edit with Move','Double-click text'],['Bold / italic / underline','Ctrl + B / I / U'],['New line','Enter'],['Finish text','Ctrl or Cmd + Enter'],['Cancel text edit','Esc']]],
       ['Edit',[['Undo / redo','Ctrl + Z / Shift + Z'],['Group / ungroup','Ctrl + G / Shift + G'],['Duplicate','Ctrl + D'],['Draw inside / finish','D / Esc'],['Finish an open path','Enter'],['Ask agent','Ctrl + K'],['Save SVG','Ctrl + S']]]
     ]
     this.modal('Tools & shortcuts',`<p>Drop on a folder to group layers or on a shape to clip inside. The name and thumbnail work the same way. Drop on the top or bottom edge of a row to reorder.</p>

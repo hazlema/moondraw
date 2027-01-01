@@ -40,7 +40,7 @@ export const tools={
   ellipse:['ellipse','Ellipse','E','Drag to draw an ellipse. Shift makes a circle.'],
   star:['star','Star','S','Drag to draw a star. Shift keeps its proportions.'],
   polygon:['hexagon','Polygon','Y','Drag to draw a polygon.'],
-  text:['type','Text','T','Click to add text. Double-click lettering to edit it.'],
+  text:['type','Text','T','Click to type, drag a box to wrap text, or click existing lettering to edit it.'],
   pipette:['pipette','Eyedropper','I','Click an object to sample its fill. Shift samples the stroke.'],
   hand:['hand','Hand','H','Drag to pan. Scroll to zoom.'],
   zoom:['zoom-in','Zoom','Z','Click to zoom in. Alt-click to zoom out.']
@@ -78,7 +78,6 @@ export const menus={
   Help:[['help','Tools & shortcuts','keyboard'],['guide','Drawing together','sparkles'],['about','About MoonDraw','circle-help']]
 }
 export const alignments=[['x','Left','start-vertical'],['cx','Horizontal center','center-vertical'],['r','Right','end-vertical'],['y','Top','start-horizontal'],['cy','Vertical center','center-horizontal'],['b','Bottom','end-horizontal']]
-export const palette=['none','#ffffff','#c6c7d2','#797d90','#40465b','#191b29','#000000','#744439','#c78b59','#ffe6b6','#ff765f','#ffad52','#ffdb64','#91da72','#39c7ae','#56cfe7','#528afc','#9581fb','#cb79ef','#f569a0']
 export function shell(standalone) {
   const tool=(id,hint='')=>button('tool-'+id,tools[id][0],tools[id][1]+'  '+tools[id][2]+(hint?'\n'+hint:''),'class="tool"','',20)
   const sep='<i class="sep"></i>'
@@ -167,6 +166,7 @@ export function shell(standalone) {
     </aside>
     <footer><span class="status"></span><span class="spacer"></span><span class="coords"></span><span class="resolution"></span>
     ${button('help','circle-help','Tools & shortcuts  ?','','',15)}</footer>
+    <div class="type-measure" aria-hidden="true"></div>
     <div class="popup" hidden></div>
     <div class="toast" role="status" hidden></div>
     <div class="tip" hidden></div><div class="drag-tip" hidden></div>

@@ -45,6 +45,7 @@ export const pageMethods={
     return page.current!==page.saved || page.title!==page.savedTitle
   },
   openPage(art,name,{add=false,dirty=false}={}) {
+    this.finishText()
     const page=this.makePage(art,name,dirty)
     if (add || !this.pages.length) this.pages.push(page)
     else {
@@ -62,6 +63,7 @@ export const pageMethods={
   },
   activatePage(page,kind='switch') {
     if (!page || page===this.activePage) return
+    this.finishText()
     if (this.drag) this.cancelGesture()
     this.closePopup()
     this.hideTip()
@@ -151,6 +153,7 @@ export const pageMethods={
   renderPages() {
     const strip=this.$('.page-tabs')
     if (!strip || !this.pages.length) return
+    if (this.options.standalone) document.title=`${this.title}.svg · MoonDraw`
     let ready=0
     const html=this.pages.map((p,i)=>{
       const active=p===this.activePage,dirty=this.pageDirty(p)

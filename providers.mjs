@@ -18,7 +18,7 @@ const definitions=[
 
 // Resolve the bridge's PATH, not the browser's machine or the temporary
 // drawing directory. An explicit override must succeed on its own.
-async function executable(command,env) {
+export async function executable(command,env) {
   const explicit=isAbsolute(command) || dirname(command)!=='.' || command.includes('/')
   const dirs=explicit?['']:(env.PATH??env.Path??'').split(delimiter).filter(Boolean)
   const extensions=process.platform==='win32' && !/\.exe$/i.test(command)?['.exe']:['']

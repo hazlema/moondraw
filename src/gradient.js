@@ -1,33 +1,10 @@
 import {clamp,defs,inherited,references,round,svg} from './svg.js'
 import {button,icon} from './shell.js'
+import {byte,hex,colorParts} from './colors.js'
 
 const isGradient=el=>['linearGradient','radialGradient'].includes(el?.localName)
 const unit=n=>clamp(n,0,1)
 const percent=n=>round(n*100,3)
-const byte=v=>Math.round(v).toString(16).padStart(2,'0')
-const hex=values=>'#'+values.map(byte).join('')
-let colorContext
-
-// Use the browser's color parser for names, rgb(), short hex and embedded alpha.
-// Store the combined alpha separately so a fully transparent node keeps its hue.
-function nodeColor(value) {
-  if (!colorContext) {
-    const canvas=document.createElement('canvas')
-    canvas.width=canvas.height=1
-    colorContext=canvas.getContext('2d')
-  }
-  const ctx=colorContext
-  ctx.fillStyle='#9581fb'
-  ctx.fillStyle=value
-  const color=ctx.fillStyle
-  if (color.startsWith('#')) return {color,opacity:1}
-  const rgba=color.match(/^rgba?\((.*)\)$/)?.[1].split(',').map(Number)
-  if (rgba) return {color:hex(rgba.slice(0,3)),opacity:rgba[3]??1}
-  ctx.clearRect(0,0,1,1)
-  ctx.fillRect(0,0,1,1)
-  const [r,g,b,a]=ctx.getImageData(0,0,1,1).data
-  return {color:hex([r,g,b]),opacity:a/255}
-}
 
 function fraction(value,fallback=0) {
   const n=parseFloat(value)
@@ -52,7 +29,7 @@ export function readGradient(source,art) {
   const nodes=[]
   for (const stop of stops) {
     const style=getComputedStyle(stop)
-    const node=nodeColor(style.stopColor)
+    const node=colorParts(style.stopColor)
     node.opacity=round(node.opacity*unit(fraction(style.stopOpacity,1)),6)
     // SVG clamps each stop to the previous offset. Equal offsets are valid.
     node.offset=Math.max(nodes.at(-1)?.offset || 0,unit(fraction(stop.getAttribute('offset'))))
@@ -98,7 +75,7 @@ function gradientElement(original,direction,nodes,id) {
 }
 
 function applyGradient(editor,targets,original,direction,nodes) {
-  editor.edit('Apply gradient',()=>{
+  editor.editPaint('Apply gradient',()=>{
     editor.requireEdit(targets)
     const old=original?.source
     const gradient=gradientElement(original,direction,nodes,editor.fresh())
@@ -117,7 +94,7 @@ const measure=(name,title)=>`<label class="number"><input aria-label="${title}" 
 
 export function gradientEditor(editor,targets,value,original) {
   const nodes=original?.nodes.map(n=>({...n})) || []
-  if (!nodes.length) nodes.push({offset:0,...nodeColor(value)},{offset:1,color:'#ffe9b9',opacity:1})
+  if (!nodes.length) nodes.push({offset:0,...colorParts(value)},{offset:1,color:'#ffe9b9',opacity:1})
   if (nodes.length===1) {
     nodes[0].offset=0
     nodes.push({...nodes[0],offset:1})
@@ -253,7 +230,7 @@ export function gradientEditor(editor,targets,value,original) {
   form.oninput=e=>{
     const input=e.target
     if (!input.validity.valid) return
-    if (input===fields.hex) selected.color=nodeColor('#'+input.value.replace(/^#/,'')).color
+    if (input===fields.hex) selected.color=colorParts('#'+input.value.replace(/^#/,'')).color
     if (input===fields.color) selected.color=input.value
     if (input===fields.position) selected.offset=round(input.valueAsNumber/100,6)
     if (input===fields.opacity || input===fields.alpha) selected.opacity=round(input.valueAsNumber/100,6)

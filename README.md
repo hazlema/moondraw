@@ -15,6 +15,16 @@ Try making a striped planet.
 3. Press **Esc** to finish. Move the planet as a unit. Expand it in **Layers** to move a stripe or reshape the outline independently.
 4. Try **Object → Release mask**, then undo. Save with **Ctrl+S** and reopen the SVG. The parts are still editable.
 
+### Text
+
+Press **T** and click to type a label, or drag a box to wrap a paragraph. **Enter** starts a new line. Click **Done**, press **Ctrl+Enter** or **Cmd+Enter**, or click outside the box to finish. **Esc** cancels the edit. The finished edit takes one undo step.
+
+- Click existing lettering with **Text**, or double-click it with **Move**. Drag the handles on a finished text box to reflow its words. The box grows to fit extra lines. Widening it keeps the line breaks you typed. Text that runs past the page edge appears in gray while you type and stays outside the exported page.
+- The toolbar sets the font, size, alignment, letter spacing and line height for the whole text object. While typing, **Ctrl+B**, **Ctrl+I** and **Ctrl+U** toggle bold, italic and underline. On a Mac, use **Cmd**. Look under **More text options** on a narrow screen.
+- Open the font menu and hover or use the arrow keys to preview your lettering. Click a family or press **Enter** to use it. **Load installed fonts** requests family names on this device. The local server checks for `fc-list` on your PATH. The standalone file and systems without Fontconfig use browser font access when available. You can always type a family name.
+
+MoonDraw saves editable SVG text and line spans. Fonts are referenced by name, so the same font needs to be installed on another device for a matching appearance. For imported SVGs with individually positioned or styled segments, including text on a path, click a segment to edit its wording and press **Enter** to finish.
+
 ### Work on multiple pages
 
 Click **+** beside the page tabs for a blank page with the same dimensions. Use **File → New drawing** to choose a different size. Opening an SVG or the Starling example adds a page. Double-click the active tab to rename it, or open the arrow next to **+** to switch, rename, duplicate or close pages.
@@ -44,6 +54,20 @@ Switch to **Gradient** to preview a horizontal, vertical or radial fill. Click a
 - **Add node** inserts a node at 50% and samples the gradient there. Drag it along the strip or enter a **Position**. The arrows beside the node count let you select overlapping nodes.
 - Click the trash icon or press **Delete** on a node to remove it. At least two nodes remain.
 - **Apply gradient** commits the preview as one undoable edit. **Esc** cancels. Reopen the fill to edit the nodes again, including in imported SVGs.
+
+### Swatches
+
+In **Appearance → Swatches**, click **Fill** or **Stroke** to switch which paint a swatch changes. Click **+** to save that paint immediately. For a gradient, this saves the individual stop colors.
+
+Choose **Edit** beside Swatches to change the palette without repainting anything.
+
+- Pick a color or enter a hex value and click **Add color**.
+- **From drawing** collects colors from the active page, including strokes, gradient stops, effects and embedded pictures. **From image…** reads a local picture or SVG without placing it or sending it to an agent.
+- Select one or more colors and click **Remove**. You can also use the arrow keys to move, **Space** to select and **Delete** to remove the selection. **No paint** always stays available.
+- To build a palette from just your artwork, use **Select all → Remove → From drawing**.
+- **Restore defaults** brings back the original colors. Click **Save swatches** to keep your changes or **Cancel** to discard them.
+
+The standalone editor remembers up to 512 solid colors in this browser across pages and sessions. It skips duplicates and fully transparent colors. For pictures, it keeps up to 64 distinct sampled colors or picks up to 24 representative colors from a more complex image.
 
 ### Effects
 
@@ -83,7 +107,10 @@ Double-click a group on the canvas to edit its children. Select the folder in La
 | The active **Draw inside** row | Clip to the selected shape or group silhouette. |
 | A shape or group **thumbnail** while holding **Shift** | Use the dragged layer as a mask for the destination. |
 | The middle of a **Mask** or **Clip** row or its outline | Add to the existing masked or clipped contents. |
-| Empty space below the layers | The layer moves to the top level. Pulling the outline out releases its contents. |
+| The panel margin or the indent to the left of a child | Move to the top level at the highlighted line. |
+| Empty space below the layers | Move behind all other top-level layers. |
+
+Dragging a mask or clip outline out to the top level releases its contents in place.
 
 To clip to a whole group, select its folder, press **D** and drop a layer onto the highlighted row. This also works for an existing child, which clips to the rest of the group. **Esc** finishes Draw inside.
 
@@ -144,7 +171,9 @@ The bridge listens on loopback, checks the host and origin, and runs each CLI in
 
 - **File → Open SVG** or dropping an SVG opens a new page in standalone MoonDraw. **Shift-drop** places it at the pointer. Pasting an SVG adds it to the current drawing.
 - Dropping or pasting a picture opens the same preview as **Place SVG or image**. Placement uses the drop point or the center of the page. MoonDraw accepts PNG, JPEG, GIF, WebP and other pictures the browser can decode. Conversion uses a still PNG of up to one megapixel and 1,536 pixels on its longest side. Embedded PNG, JPEG, GIF and WebP references keep the original file data.
-- **Save SVG** downloads the editable document. **Export** can save the page or just the selection as SVG or 1×–4× PNG. The white page is a viewing background. Use **View → Transparency grid** to see transparent areas, or choose the white background option for PNG.
+- **Save SVG** opens one Save As dialog. The page tab and browser title update when the write succeeds. If the browser lacks a file picker, the local MoonDraw server can open the desktop dialog using `zenity` on your PATH. Only the chosen filename returns to the editor.
+- Without either picker, **Save SVG** starts a normal browser download using the page name. Double-click the tab to change the suggested name. The browser doesn't report renames or cancellations in its download dialog.
+- **Export** saves a copy of the page or selection as SVG or 1×–4× PNG without renaming the page. The white page is a viewing background. Use **View → Transparency grid** to see transparent areas, or choose the white background option for PNG.
 - The standalone app tries to recover all open pages, the active tab and preferences from browser storage, including older single-drawing drafts. Browser limits and private browsing can prevent recovery, especially with large photographs. Save a file for durable storage. Undo history, ruler guides, prompts, pending requests and replies are session-only.
 - This first build supports static SVG primitives, groups, text, local paint references, masks and a subset of filters including editable blur, glow and shadow. Stylesheets, nested SVG viewports, scripts, animation and external resources are unsupported. Some unsupported attributes are stripped. Keep original source files when importing complex artwork.
 - Limits include 24 MB per SVG, 16 MB per placed picture, 12,000 SVG elements, and 48 megapixels per PNG. Agent replies are limited to 800,000 characters and must be self-contained vectors.
