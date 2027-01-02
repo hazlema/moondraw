@@ -1,4 +1,9 @@
-# MoonDraw
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-on-dark.svg">
+    <img src="docs/logo-on-light.svg" alt="MoonDraw" height="56">
+  </picture>
+</h1>
 
 Draw and edit SVGs by hand, or select part of a drawing and describe the change you want. Preview the result before you apply it.
 
@@ -7,6 +12,8 @@ Draw and edit SVGs by hand, or select part of a drawing and describe the change 
 For the browser version, download [MoonDraw.html](https://github.com/hazlema/moondraw/raw/refs/heads/main/MoonDraw.html) and open it locally. The file contains the editor, font, icons, curve math and an editable example. Both versions let you draw, save, reopen and export offline.
 
 ![MoonDraw with the editable Starling spacecraft](docs/MoonDraw.png)
+
+Choose **Help → About MoonDraw** for the version, MoonTools links and contributors. Click the sky to replay the jump. The links open in a new browser tab. In the desktop app, click a link to copy it.
 
 ## First drawing
 
@@ -227,12 +234,12 @@ npm test
 
 A host may pass `svg` and `name` at construction, an `onSave(svg, name)` callback, and an async `agent({ prompt, svg, brief, png, hasImages, replace, signal })` function that returns SVG text. Embedded editors keep a single host-owned document and agent connection. Each mounted editor owns its selection, undo history, pending request and input handling.
 
-### Mooncut preview
+### MoonCut preview
 
-`npm run build:mooncut` generates `dist/Mooncut-with-MoonDraw.html` from a temporary copy of the neighboring Mooncut source tree. This adapter was tested against Mooncut `6111ca4`. Use `MOONCUT_DIR` for another checkout. The build checks the source locations it changes and fails if the expected integration points have moved.
+`npm run build:mooncut` generates `dist/MoonCut-with-MoonDraw.html` from a temporary copy of the neighboring MoonCut source tree. This adapter was tested against MoonCut `6111ca4`. Use `MOONCUT_DIR` for another checkout. The build checks the source locations it changes and fails if the expected integration points have moved.
 
-In the preview choose **Assets → New asset → Generate asset**, then **Start drawing** or generate a draft as usual. The same editor replaces the static drawing preview. **Show generator** reopens the generation controls. **Rig drawing** and **Save to Assets** read the edited SVG. The original Mooncut checkout and shader generator remain untouched.
+In the preview choose **Assets → New asset → Generate asset**, then **Start drawing** or generate a draft as usual. The same editor replaces the static drawing preview. **Show generator** reopens the generation controls. **Rig drawing** and **Save to Assets** read the edited SVG. The original MoonCut checkout and shader generator remain untouched.
 
-Mooncut's existing input checks still apply. A newly generated drawing must pass the plain SVG checks before editing. The rig and library accept local vector effects and masks, but reject embedded photos. Replace reference images with vectors first. Mooncut also has a 3 MB SVG limit. Run `npm run test:mooncut` for the separate browser integration check.
+MoonCut's existing input checks still apply. A newly generated drawing must pass the plain SVG checks before editing. The rig and library accept local vector effects and masks, but reject embedded photos. Replace reference images with vectors first. MoonCut also has a 3 MB SVG limit. Run `npm run test:mooncut` for the separate browser integration check.
 
 The design references were Affinity Designer's [grids](https://s3-eu-west-1.amazonaws.com/affinity-docs/help/designer/en-US.lproj/pages/DesignAids/grids.html), [snapping](https://s3-eu-west-1.amazonaws.com/affinity-docs/help/designer/en-US.lproj/pages/DesignAids/snapping.html) and [layer clipping](https://s3-eu-west-1.amazonaws.com/affinity-docs/help/designer/en-US.lproj/pages/Layers/layerClip.html), along with Inkscape's [Boolean operations](https://inkscape-manuals.readthedocs.io/en/latest/boolean-operations.html).

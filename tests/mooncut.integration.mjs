@@ -1,11 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fileURLToPath,pathToFileURL} from 'node:url'
+import {pathToFileURL} from 'node:url'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {preview} from '../integrations/mooncut.mjs'
+import {preview,moonCutDir as sibling} from '../integrations/mooncut.mjs'
 import {openBrowser,shot} from './driver.mjs'
-const sibling=process.env.MOONCUT_DIR || fileURLToPath(new URL('../../mooncut',import.meta.url))
 
 test('generator → edited SVG → rig → same draft → Save to Assets',{timeout:30000},async t=>{
   const html=await preview(sibling)

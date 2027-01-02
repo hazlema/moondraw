@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="32 32 192 192">
+<title>MoonDraw symbol</title>
+<defs>
+<linearGradient id="draw-emblem-dark-shadow-phase" x1="5%" y1="5%" x2="80%" y2="93%"><stop offset="0" stop-color="#8EEBFF"/><stop offset="0.31" stop-color="#4DCEFF"/><stop offset="0.69" stop-color="#268BFA"/><stop offset="1" stop-color="#1855D8"/></linearGradient>
+<linearGradient id="draw-emblem-dark-lit-phase" x1="28%" y1="-3%" x2="63%" y2="104%"><stop offset="0" stop-color="#E6FCFF"/><stop offset="0.21" stop-color="#8EEBFF"/><stop offset="0.6" stop-color="#4DCEFF"/><stop offset="1" stop-color="#268BFA"/></linearGradient>
+</defs>
+<g aria-label="Moon">
+<path aria-label="Orbit" d="M121.597 35.722C97.861 37.369 75.672 48.099 59.643 65.682C43.613 83.265 34.975 106.349 35.525 130.136C36.074 153.923 45.768 176.583 62.593 193.407C79.417 210.232 102.077 219.926 125.864 220.475C149.651 221.025 172.735 212.387 190.318 196.357C207.901 180.328 218.631 158.139 220.278 134.403C215.072 152.128 203.856 167.486 188.557 177.84C173.258 188.194 154.831 192.896 136.441 191.14C118.052 189.383 100.848 181.278 87.785 168.215C74.722 155.152 66.617 137.948 64.86 119.559C63.104 101.169 67.806 82.742 78.16 67.443C88.514 52.144 103.872 40.928 121.597 35.722Z" fill="url(#draw-emblem-dark-shadow-phase)"/>
+<path aria-label="Moon and pen nib" d="M-70 0A70 70 0 1 0 70 0A70 70 0 1 0 -70 0Z M-38.5 32L-26 -12Q-24.4 -18 -19 -20.5L-2 -28.8L28.8 2L20.5 19Q18 24.4 12 26L-32 38.5L-5.9 12.4A11 11 0 1 0 -12.4 5.9Z M4.6 -35.5L12.2 -43.1Q16.7 -47.6 21.4 -42.9L42.9 -21.4Q47.6 -16.7 43.1 -12.2L35.5 -4.6Z" fill="url(#draw-emblem-dark-lit-phase)" transform="translate(144 112)" fill-rule="evenodd"/>
+</g>
+</svg>

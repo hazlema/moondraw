@@ -20,7 +20,7 @@
 
 - [ ] **Explore a timeline saved inside the SVG.** Let users scrub, preview and keyframe position, rotation, scale and opacity on individual objects and groups.
   - [ ] Test `data-md-timeline` on the SVG root for format version, frame rate, duration and looping. Store keyframes, pivots and easing in `data-md-keys` on each animated object. Check that saving, reopening and agent edits preserve the motion.
-  - [ ] Import tracks as editable Mooncut keyframes. Keep animated parts inside groups independently movable. Verify the puppy’s tail and squirrel’s head rotate around their own pivots while the clouds drift.
+  - [ ] Import tracks as editable MoonCut keyframes. Keep animated parts inside groups independently movable. Verify the puppy’s tail and squirrel’s head rotate around their own pivots while the clouds drift.
   - [ ] Render the same timeline to WebM. Explore a separate animated SVG for browser playback so the editable SVG still opens in both apps.
 
 ## Easter eggs

@@ -69,7 +69,7 @@ The packager verifies the [pinned Node distribution](../tools/release-runtime.mj
 ## Release checklist
 
 1. Match the version in `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`. Refresh `src-tauri/Cargo.lock` with Cargo and rebuild the tracked `MoonDraw.html`. About uses the package version.
-2. Run `npm test`, `npm run test:desktop` and the appropriate release checks above. With a neighboring Mooncut checkout, also run `npm run test:mooncut`.
+2. Run `npm test`, `npm run test:desktop` and the appropriate release checks above. With a neighboring MoonCut checkout, also run `npm run test:mooncut`.
 3. The [Desktop release workflow](../.github/workflows/desktop-release.yml) builds on Linux, Windows and Intel macOS. Manual runs and pushes to `standalone` produce test artifacts. A matching version tag such as `v0.1.0` creates a draft after all three builds pass.
 4. Download the draft assets, verify the three SHA-256 files and check the version manifest. To test downloads in a separate folder, run `npm run test:release -- linux-x64 <folder>` and repeat for Windows and Mac. On the matching OS this also runs the extracted server. Test saving and exporting in the desktop window.
 5. Add release notes and download links, publish the draft, then verify the final public downloads against the tested copies.

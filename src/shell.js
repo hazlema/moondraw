@@ -1,3 +1,5 @@
+import mark from './moondraw-icon.svg'
+import wordmark from './moondraw-wordmark.svg'
 import {esc} from './svg.js'
 import {operations} from './paths.js'
 
@@ -21,11 +23,9 @@ const custom={
 }
 const icons={...__icons,...custom}
 export const icon=(key,size=17)=>`<svg aria-hidden="true" class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${icons[key]||''}</svg>`
-export const logo=`<svg class="mark" viewBox="0 0 34 34" fill="none" aria-hidden="true">
-<path d="M20.9 2a15 15 0 1 0 10.6 20.7A14.3 14.3 0 0 1 20.9 2Z" fill="#b1a2ff"/>
-<path d="M3.5 17Q6 28 19.6 24.6q6-1.1 12-1.9A15.1 15.1 0 0 1 3.5 17Z" fill="#8975f8"/>
-<path d="M26 2l1.9 6.2L34 10l-6.1 1.9L26 18l-1.9-6.1L18 10l6.1-1.8z" fill="#ded8ff"/>
-</svg>`
+// Keep paint IDs in the brand artwork separate from the open drawing.
+const brandImage=(image,cls,alt)=>`<img class="${cls}" src="data:image/svg+xml,${encodeURIComponent(image)}" alt="${alt}" draggable="false">`
+export const logo=brandImage(mark,'mark','')+brandImage(wordmark,'wordmark','MoonDraw')
 export function button(action,glyph,title,extra='',label='',size=17) {
   const text=title.split('  ')[0]
   return `<button type="button" data-cmd="${action}" aria-label="${esc(text)}" data-tip="${esc(title)}" ${extra}>${glyph?icon(glyph,size):''}${label?'<span>'+esc(label)+'</span>':''}</button>`
@@ -96,7 +96,7 @@ export function shell(standalone) {
   const split=(cmd,glyph,title)=>`<div class="split">${button(cmd,glyph,title,'','',18)}${button(cmd+'Menu','chevron-down',title.split('  ')[0]+' settings','class="more"','',13)}</div>`
   return `<div class="app" tabindex="-1">
     <header>
-      <button class="brand" data-cmd="menu-File" aria-haspopup="menu" aria-label="MoonDraw file menu">${logo}<strong>MoonDraw</strong></button>
+      <button class="brand" data-cmd="menu-File" aria-haspopup="menu" aria-label="MoonDraw file menu">${logo}</button>
       <nav>${Object.keys(menus).map(key=>`<button data-cmd="menu-${key}" aria-haspopup="menu">${key}</button>`).join('')}</nav>
       ${standalone?`<div class="pages">
         ${button('add-page','plus','Add page','class="page-add"','',17)}

@@ -1,4 +1,5 @@
 import css from './studio.css'
+import aboutCss from './moontools.css'
 import starling from '../examples/Starling.svg'
 import {svg,attrs,esc,clamp,frameType,frameBase,nameOf,isShape} from './svg.js'
 import {documentMethods} from './document.js'
@@ -41,7 +42,7 @@ export class SvgEditor {
       document.fonts.add(face)
       face.load().then(()=>{if(this.art && !this.dead)this.renderGrid()}).catch(()=>{})
     }
-    this.root.innerHTML='<style>'+css+'</style>'+shell(options.standalone)
+    this.root.innerHTML='<style>'+css+aboutCss+'</style>'+shell(options.standalone)
     this.app=this.$('.app')
     this.view=this.$('.view')
     this.app.classList.toggle('embedded',!options.standalone)

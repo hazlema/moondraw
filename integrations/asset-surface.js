@@ -1,5 +1,5 @@
 // Adapter for the drawing generator only. The scene, asset store and rig UI
-// continue to belong to Mooncut. Dropping a draft disposes its entire editor.
+// continue to belong to MoonCut. Dropping a draft disposes its entire editor.
 function drawingSurface(panel, stage, dialog, showResult, notify) {
   const draw=panel.querySelector('#startDrawing')
   const toggle=panel.querySelector('#expandDrawing')

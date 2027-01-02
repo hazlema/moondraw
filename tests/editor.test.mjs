@@ -3962,6 +3962,11 @@ test('About jumps over the moon and back without touching the open SVG or its hi
   const picture=p.getByRole('img',{name:'A cow jumping over a smiling moon'})
   const replay=p.getByRole('button',{name:'Make the cow jump again'})
   assert.ok(await picture.isVisible())
+  assert.deepEqual(await p.locator('dialog .about a').evaluateAll(links=>links.map(a=>a.href)),[
+    'https://github.com/hazlema/moondraw','https://github.com/hazlema/mooncut',
+    'https://github.com/hazlema/moongen','https://www.frostyscorner.info/'
+  ])
+  assert.deepEqual(await p.locator('dialog .about-credits > *').allTextContents(),['Frosty ↗','Astra','Opus','Neon'])
   assert.ok(await picture.evaluate(svg=>[...svg.querySelectorAll('[id]')].every(n=>!studio.find(n.id))))
   // Seek the native animations instead of waiting for particular frames.
   const pose=fraction=>picture.evaluate((svg,fraction)=>{

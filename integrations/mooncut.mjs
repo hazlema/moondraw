@@ -1,5 +1,6 @@
 // Generate an opt-in preview using a temporary source copy. Never patch a
-// sibling checkout or modify an installed version of Mooncut.
+// sibling checkout or modify an installed version of MoonCut.
+import {existsSync} from 'node:fs'
 import {cp,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
@@ -8,10 +9,11 @@ import {pathToFileURL,fileURLToPath} from 'node:url'
 const project=fileURLToPath(new URL('../',import.meta.url))
 const read=file=>readFile(file,'utf8')
 const put=(s,at,replacement)=>{
-  if (s.split(at).length!==2) throw Error('Mooncut source changed. Check the integration at '+at)
+  if (s.split(at).length!==2) throw Error('MoonCut source changed. Check the integration at '+at)
   return s.replace(at,()=>replacement)
 }
-export async function preview(source=process.env.MOONCUT_DIR || join(project,'../mooncut')) {
+export const moonCutDir=process.env.MOONCUT_DIR || join(project,existsSync(join(project,'../MoonCut/build.mjs'))?'../MoonCut':'../mooncut')
+export async function preview(source=moonCutDir) {
   const work=await mkdtemp(join(tmpdir(),'moondraw-mooncut-'))
   try {
     for (const item of ['src','Examples','src-tauri/tauri.conf.json','build.mjs'])
@@ -51,8 +53,8 @@ export async function preview(source=process.env.MOONCUT_DIR || join(project,'..
     shortcuts=put(shortcuts,'  const action=projectShortcut(e);',"  if (e.composedPath().some(el=>el.id==='moonDrawHost'))return;\n  const action=projectShortcut(e);")
     await writeFile(entry,shortcuts)
     await import(pathToFileURL(join(work,'build.mjs')))
-    const output=join(project,'dist/Mooncut-with-MoonDraw.html')
-    await cp(join(work,'Mooncut.html'),output)
+    const output=join(project,'dist/MoonCut-with-MoonDraw.html')
+    await cp(join(work,existsSync(join(work,'MoonCut.html'))?'MoonCut.html':'Mooncut.html'),output)
     return output
   } finally {await rm(work,{recursive:true,force:true})}
 }
