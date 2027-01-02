@@ -52,7 +52,10 @@ test('Save SVG uses just one desktop chooser, adopts the written filename and re
   assert.equal(await p.locator('.page-tab span').innerText(),name+'.svg')
   await p.evaluate(()=>studio.move(3,2))
   env.CHOICE=''
-  await p.evaluate(()=>studio.save())
+  await p.locator('nav [data-cmd=menu-File]').click()
+  const choosing=p.waitForResponse(url+'/save')
+  await p.getByRole('menuitem',{name:'Save as…'}).click()
+  assert.deepEqual(await (await choosing).json(),{canceled:true})
   assert.equal(await p.title(),name+'.svg · MoonDraw')
   assert.ok(await p.locator('.page-tab.dirty').isVisible())
   assert.ok(await p.locator('dialog').isHidden())
@@ -82,8 +85,66 @@ test('desktop Save SVG only writes a picker-approved destination and guards exte
   env.CHOICE=existing
   const response=await save('Draw')
   assert.equal(response.status,200)
-  assert.deepEqual(await response.json(),{name:'Keep.svg'})
+  const {name,id}=await response.json()
+  assert.equal(name,'Keep.svg')
   assert.equal(await readFile(existing,'utf8'),svg)
+  // A repeat save names the earlier choice. It cannot name a path.
+  env.CHOICE=''
+  const again=(file,body)=>fetch(url+'/save',{method:'POST',body,headers:{Origin:url,'Content-Type':'image/svg+xml',
+    'X-MoonDraw-Name':'Keep','X-MoonDraw-File':file}}).then(r=>r.json())
+  const revised=svg.replace('9','12'),secret=join(dir,'secret.svg')
+  await writeFile(secret,'private')
+  assert.deepEqual(await again(id,revised),{name:'Keep.svg',id})
+  assert.equal(await readFile(existing,'utf8'),revised)
+  for (const file of [secret,existing,'made-up']) assert.deepEqual(await again(file,svg),{canceled:true})
+  assert.equal(await readFile(secret,'utf8'),'private')
+  assert.equal(await readFile(existing,'utf8'),revised)
+})
+
+test('saving a drawing again writes to the same file without another desktop chooser',async t=>{
+  const {dir,env,url}=await saveServer(t)
+  const browser=await openBrowser()
+  t.after(()=>browser.close())
+  const p=await browser.newPage()
+  p.setDefaultTimeout(3000)
+  await p.addInitScript(()=>{window.showSaveFilePicker=undefined})
+  const choosers=async()=>(await readFile(join(dir,'dialogs'),'utf8')).trim().split('\n').length
+  const moon=join(dir,'Moon.svg')
+  const edit=()=>p.evaluate(()=>{studio.select([studio.find('window')]);studio.move(4,3);return studio.current})
+  const save=async()=>{
+    await p.locator('.view').focus()
+    await p.keyboard.press('Control+s')
+    await p.waitForFunction(()=>!studio.pageDirty())
+  }
+  await p.goto(url)
+  env.CHOICE=moon
+  await edit()
+  await save()
+  assert.equal(await choosers(),1)
+  // Any further chooser would pick this file instead.
+  env.CHOICE=join(dir,'Asked again.svg')
+  const second=await edit()
+  await save()
+  assert.equal(await readFile(moon,'utf8'),second)
+  assert.match(await p.locator('.toast').textContent(),/Moon\.svg/)
+  // The page comes back after a reload, still knowing its file.
+  await p.reload()
+  await p.locator('.paper #window').waitFor()
+  const third=await edit()
+  await save()
+  assert.equal(await readFile(moon,'utf8'),third)
+  assert.equal(await choosers(),1)
+  // A new name or a new page is a different file.
+  await p.evaluate(()=>studio.edit('Rename',()=>{studio.title='Crescent'}))
+  env.CHOICE=join(dir,'Crescent.svg')
+  await save()
+  assert.equal(await choosers(),2)
+  assert.equal(await readFile(moon,'utf8'),third)
+  env.CHOICE=join(dir,'Copy.svg')
+  await p.evaluate(()=>studio.addPage(true))
+  await save()
+  assert.equal(await choosers(),3)
+  assert.equal(await p.locator('.page-tab[aria-selected=true] span').innerText(),'Copy.svg')
 })
 
 test('local font listing uses PATH, accepts only same-origin requests and falls back when fontconfig is absent',async t=>{

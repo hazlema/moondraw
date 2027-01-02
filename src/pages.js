@@ -5,7 +5,7 @@ import {icon} from './shell.js'
 // is mounted, so two drawings can safely use the same fragment IDs.
 export function pageState() {
   return {
-    art:null,page:null,title:'',epoch:0,current:null,saved:null,savedTitle:'',
+    art:null,page:null,title:'',epoch:0,current:null,saved:null,savedTitle:'',savedFile:null,
     selection:[],expanded:new Set(),inside:null,focusGroup:null,guides:[],
     tool:'select',nodeSelection:[],builderScope:null,builderMode:'merge',pen:null,penCursor:null,penTargets:null,
     scale:1,pan:pt(0,0),fitted:true,transparent:false,
@@ -185,6 +185,8 @@ export const pageMethods={
     for (const [i,item] of entries.entries()) {
       try {
         const page=this.makePage(parseArt(item.svg),item.name,item.dirty)
+        const {name,id}=item.file || {}
+        if (typeof name==='string' && /^[\w-]+$/.test(id)) page.savedFile={name,id}
         pages.push(page)
         if (i===draft.active) active=page
       } catch {}

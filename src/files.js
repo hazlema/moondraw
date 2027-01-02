@@ -18,10 +18,19 @@ function download(data,name) {
 }
 export const svgBlob=s=>new Blob([s],{type:'image/svg+xml;charset=utf-8'})
 
-async function saveDrawing(editor,page,data) {
-  if (typeof window.showSaveFilePicker==='function') {
-    let file
-    try {
+// Returns the saved file's name and, where possible, how to write to it again.
+// A repeat save returns the same object it was given.
+async function saveDrawing(editor,page,data,known) {
+  if (!known?.id && typeof window.showSaveFilePicker==='function') {
+    let file=known?.handle,stream
+    if (file) try {
+      stream=await file.createWritable()
+    } catch (error) {
+      // The file is gone or access was refused. Pick it again.
+      if (!['NotFoundError','NotAllowedError'].includes(error.name)) throw error
+      file=null
+    }
+    if (!file) try {
       file=await window.showSaveFilePicker({
         suggestedName:page.title+'.svg',
         types:[{description:'SVG drawing',accept:{'image/svg+xml':['.svg']}}],
@@ -33,7 +42,7 @@ async function saveDrawing(editor,page,data) {
       if (!['SecurityError','NotSupportedError'].includes(error.name)) throw error
     }
     if (file) {
-      const stream=await file.createWritable()
+      stream??=await file.createWritable()
       try {
         await stream.write(data)
         await stream.close()
@@ -41,21 +50,23 @@ async function saveDrawing(editor,page,data) {
         try {await stream.abort()} catch {}
         throw error
       }
-      return safeName(file.name)
+      return file===known?.handle?known:{name:safeName(file.name),handle:file}
     }
   }
   if (editor.dead || editor.activePage!==page) return
   if (editor.options.desktopSave) {
     const response=await fetch('/save',{method:'POST',body:data,redirect:'error',signal:editor.events.signal,
-      headers:{'Content-Type':'image/svg+xml','X-MoonDraw-Name':encodeURIComponent(page.title)}})
+      headers:{'Content-Type':'image/svg+xml','X-MoonDraw-Name':encodeURIComponent(page.title),
+        ...known?.id && {'X-MoonDraw-File':known.id}}})
     const result=await response.json()
     if (!response.ok) throw Error(result.error || 'Could not save the drawing.')
-    if (!result.unavailable) return result.name && safeName(result.name)
+    if (known?.id && result.id===known.id) return known
+    if (!result.unavailable) return result.name && {name:safeName(result.name),id:result.id}
   }
   // A plain download may have its own Save As dialog. Don't ask twice or
   // guess what name was chosen there.
   download(data,page.title+'.svg')
-  return page.title
+  return {name:page.title}
 }
 
 export async function raster(source,width,height,white=false) {
@@ -133,7 +144,8 @@ export const fileMethods={
   storeDraft() {
     if (!this.options.recovery) return
     try {
-      const pages=this.pages.map(p=>({svg:p.current,name:p.title,dirty:this.pageDirty(p)}))
+      const pages=this.pages.map(p=>({svg:p.current,name:p.title,dirty:this.pageDirty(p),
+        file:p.savedFile?.id?p.savedFile:undefined}))
       localStorage.setItem(this.options.recovery,JSON.stringify({pages,active:this.pages.indexOf(this.activePage)}))
       this.notRecovered=false
     } catch {
@@ -187,28 +199,35 @@ export const fileMethods={
         else this.title=safeName(name)
       })})
   },
-  async save() {
+  async save(ask=false) {
     const owner=this.activePage
     if (owner.saving) return
     this.finishText()
     const svg=this.exportSVG(),title=this.title
-    let savedTitle=title
+    // A renamed page is a different file, so it asks where to save again.
+    const known=!ask && owner.savedFile?.name===title?owner.savedFile:null
+    let file={name:title}
     owner.saving=true
     try {
       if (this.options.onSave) await this.options.onSave(svg,title)
-      else if (this.options.standalone) savedTitle=await saveDrawing(this,owner,svgBlob(svg))
+      else if (this.options.standalone) file=await saveDrawing(this,owner,svgBlob(svg),known)
       else download(svgBlob(svg),title+'.svg')
     } catch (error) {
+      // Let the next save choose somewhere else.
+      if (known) owner.savedFile=null
       if (!this.dead && owner===this.activePage) this.notice(error.message||'Could not save the drawing.')
       return
     } finally {owner.saving=false}
-    if (!savedTitle || this.dead || !this.pages.includes(owner)) return
+    if (!file || this.dead || !this.pages.includes(owner)) return
     // The user may have switched pages, renamed the page or kept drawing.
-    if (owner.title===title) owner.title=savedTitle
+    if (owner.title===title) owner.title=file.name
     owner.saved=svg
-    owner.savedTitle=savedTitle
+    owner.savedTitle=file.name
+    owner.savedFile=file
     this.storeDraft()
     this.renderPages()
+    // No dialog appeared, so confirm where the drawing went.
+    if (file===known && owner===this.activePage) this.notice('Saved to '+file.name+'.svg.')
   },
   exportDialog() {
     this.modal('Export drawing',`<label class="field">File name<input name="name" type="text" required value="${esc(this.title)}"></label>

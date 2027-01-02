@@ -68,7 +68,7 @@ export const menus={
   File:[
     ['new','New drawing','file-plus-2'],['open','Open SVG…','folder-open'],['place','Place SVG or image…','image'],
     ['sample','Open Starling example','star'],null,['document','Document settings…','settings-2'],['rename','Rename','file-pen-line'],
-    null,['save','Save SVG','save'],['export','Export…','download']
+    null,['save','Save SVG','save'],['save-as','Save as…','save-pen'],['export','Export…','download']
   ],
   Edit:[
     ['undo','Undo','undo-2'],['redo','Redo','redo-2'],null,['cut','Cut','scissors'],['copy','Copy as SVG','copy'],['paste','Paste','clipboard-paste'],

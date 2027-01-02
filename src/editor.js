@@ -418,7 +418,9 @@ export class SvgEditor {
     if (key.startsWith('menu-')) {
       const name=key.slice(5)
       const compact=trigger.classList.contains('brand') && this.host.clientWidth<805
-      return this.menu(compact?[...Object.keys(menus).filter(k=>k!=='File').map(k=>['menu-'+k,k+'…','chevron-right']),null,...menus.File]:menus[name],anchor)
+      // A host app decides where its drawings are saved.
+      const items=menus[name].filter(item=>this.options.standalone || item?.[0]!=='save-as')
+      return this.menu(compact?[...Object.keys(menus).filter(k=>k!=='File').map(k=>['menu-'+k,k+'…','chevron-right']),null,...items]:items,anchor)
     }
     if (key.startsWith('tool-')) return this.switchTool(key.slice(5))
     if (key.startsWith('page-')) return this.selectPage(+key.slice(5))
@@ -453,6 +455,7 @@ export class SvgEditor {
       case 'place': this.$('.place-file').click();break
       case 'sample': this.openDrawing(starling,{name:'Starling'});break
       case 'save': this.save();break
+      case 'save-as': this.save(true);break
       case 'export': this.exportDialog();break
       case 'rename': this.renameLayer();break
       case 'undo': case 'redo': this.undo(key==='redo');break

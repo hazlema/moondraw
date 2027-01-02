@@ -25,16 +25,18 @@ async function writeDrawing(selected,svg) {
       await rename(tmp,file)
     } finally {await unlink(tmp).catch(()=>{})}
   }
-  return basename(file)
+  return file
 }
 
 // Only advertise desktop saving when the local session can show a picker.
-// The request supplies a suggested name. Only the picker supplies a path.
+// The request supplies a suggested name. Only the picker supplies a path. Each
+// picked path gets a random ID, so a repeat save can reuse it without a dialog.
 export async function desktopSave(env) {
   if (!env.DISPLAY && !env.WAYLAND_DISPLAY) return
   const picker=await executable('zenity',env)
   if (!picker) return
   let directory=env.HOME || homedir()
+  const files=new Map()
   return async (req,reply,signal)=>{
     let title,svg
     try {
@@ -49,8 +51,8 @@ export async function desktopSave(env) {
       svg=Buffer.concat(chunks)
       if (!/^<svg[\s/>]/.test(svg.toString('utf8',0,5))) throw Error()
     } catch {return reply(400,{error:'Expected an SVG drawing and a file name.'})}
-    let selected
-    try {
+    let id=req.headers['x-moondraw-file'],selected=files.get(id)
+    if (!selected) try {
       const {stdout}=await run(picker,['--file-selection','--save','--confirm-overwrite',
         '--title=Save SVG · MoonDraw','--filename='+join(directory,title+'.svg'),
         '--file-filter=SVG drawings | *.svg *.SVG'],{env,signal})
@@ -64,9 +66,10 @@ export async function desktopSave(env) {
     if (signal.aborted) return
     if (!isAbsolute(selected)) return reply(400,{error:'Choose a local SVG file.'})
     try {
-      const name=await writeDrawing(selected,svg)
-      directory=dirname(selected)
-      reply(200,{name})
+      const file=await writeDrawing(selected,svg)
+      directory=dirname(file)
+      if (!files.has(id)) files.set(id=randomUUID(),file)
+      reply(200,{name:basename(file),id})
     } catch (error) {
       if (error.code==='EEXIST') return reply(409,{error:'That SVG already exists. Select the existing .svg file to replace it.'})
       reply(500,{error:'Could not write the SVG. Check the folder permissions and free space.'})

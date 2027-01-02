@@ -3538,6 +3538,11 @@ test('a byte-stream host owns typing, paste and asynchronous saves independently
   assert.ok(await run(()=>other.current!==other.saved),'a later edit remains unsaved')
   await p.keyboard.press('Control+z')
   assert.ok(await run(()=>other.current===other.saved))
+  // The host decides where its drawing goes.
+  await p.locator('#other-host nav [data-cmd=menu-File]').click()
+  assert.ok(await p.locator('#other-host .popup [data-cmd=save]').isVisible())
+  assert.equal(await p.locator('#other-host .popup [data-cmd=save-as]').count(),0)
+  await p.keyboard.press('Escape')
   await run(()=>other.destroy())
   assert.equal(await data(),start)
 }))
@@ -4122,4 +4127,72 @@ test('panning or clicking with the middle button never pastes, while Ctrl+V stil
     await ask.click(middle)
     assert.notEqual(await ask.inputValue(),'')
   }
+}))
+
+test('saving again reuses the picked file and only asks again when its folder has gone',t=>editor(t,async({p,load,run,pick,key,data})=>{
+  await localSavePicker(p,'Unused.svg')
+  await run(async()=>{
+    const root=await navigator.storage.getDirectory()
+    window.folder=await root.getDirectoryHandle('Art',{create:true})
+    window.output=await folder.getFileHandle('Harbor.svg',{create:true})
+    window.picks=[]
+    window.showSaveFilePicker=async({suggestedName})=>{picks.push(suggestedName);return output}
+  })
+  const save=async()=>{
+    await key('ArrowRight')
+    await key('Control+s')
+    await p.waitForFunction(()=>!studio.pageDirty())
+    assert.equal(await run(async()=>await (await output.getFile()).text()),await data())
+  }
+  await load(shapes)
+  await pick('base')
+  await save()
+  await save()
+  // A deleted drawing is written again in the same place.
+  await run(()=>folder.removeEntry('Harbor.svg'))
+  await save()
+  assert.deepEqual(await run(()=>picks),['Untitled.svg'])
+  await run(async()=>{
+    const root=await navigator.storage.getDirectory()
+    await root.removeEntry('Art',{recursive:true})
+    window.output=await root.getFileHandle('Harbor 2.svg',{create:true})
+  })
+  await save()
+  assert.deepEqual(await run(()=>picks),['Untitled.svg','Harbor.svg'])
+  assert.equal(await p.title(),'Harbor 2.svg · MoonDraw')
+}))
+
+test('a failed repeat save reports the problem and asks where to save next time',t=>editor(t,async({p,load,run,pick,key})=>{
+  await run(()=>{
+    window.picks=0
+    window.full=false
+    window.showSaveFilePicker=async()=>{picks++;return {name:'Harbor.svg',createWritable:async()=>({
+      write:async()=>{if (full) throw Error('Disk full')},close:async()=>{},abort:async()=>{}})}}
+  })
+  await load(shapes)
+  await pick('base')
+  await key('ArrowRight')
+  await run(()=>studio.save())
+  await key('ArrowRight')
+  await run(async()=>{full=true;await studio.save()})
+  assert.match(await p.locator('.toast').textContent(),/Disk full/)
+  assert.ok(await run(()=>studio.pageDirty()))
+  assert.equal(await run(()=>picks),1)
+  await run(async()=>{full=false;await studio.save()})
+  assert.equal(await run(()=>picks),2)
+  assert.equal(await run(()=>studio.pageDirty()),false)
+  // A failed or canceled Save as leaves the page with the file it had.
+  await run(async()=>{full=true;await studio.save(true)})
+  await run(async()=>{
+    full=false
+    const pick=window.showSaveFilePicker
+    window.showSaveFilePicker=async()=>{picks++;throw new DOMException('','AbortError')}
+    await studio.save(true)
+    window.showSaveFilePicker=pick
+  })
+  assert.equal(await run(()=>picks),4)
+  await key('ArrowRight')
+  await run(()=>studio.save())
+  assert.equal(await run(()=>picks),4)
+  assert.equal(await run(()=>studio.pageDirty()),false)
 }))
