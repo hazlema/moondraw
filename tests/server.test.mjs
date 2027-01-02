@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {makeServer,codexDrawing} from '../server.mjs'
-import {openBrowser} from './driver.mjs'
+import {file,openBrowser} from './driver.mjs'
 import {once} from 'node:events'
+import {createServer} from 'node:http'
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -175,4 +176,37 @@ console.log(JSON.stringify({args:process.argv.slice(2),cwd,prompt,files:fs.readd
   assert.match(output.prompt,/A little owl/)
   assert.doesNotMatch(output.prompt,/base64/)
   await assert.rejects(()=>import('node:fs/promises').then(fs=>fs.stat(output.cwd)),{code:'ENOENT'})
+})
+
+test('the page cannot contact another site, opened from disk or through the local server',async t=>{
+  const listen=async server=>{
+    server.listen(0,'127.0.0.1')
+    await once(server,'listening')
+    t.after(()=>{server.closeAllConnections();server.close()})
+    return 'http://127.0.0.1:'+server.address().port
+  }
+  const requests=[]
+  const outside=await listen(createServer((req,res)=>{
+    requests.push(req.url)
+    res.writeHead(200,{'Access-Control-Allow-Origin':'*'}).end()
+  }))
+  const local=await listen(makeServer(undefined,{env:{PATH:''}}))
+  const browser=await openBrowser()
+  t.after(()=>browser.close())
+  for (const [from,address] of [['disk',file],['server',local]]) {
+    const p=await browser.newPage()
+    await p.goto(address)
+    await p.locator('.paper > svg').waitFor()
+    // Bypass the SVG checks. This is the browser's own limit on the page.
+    await p.evaluate(async url=>{
+      const shape=studio.art.querySelector('path,rect')
+      shape.setAttribute('mask',"image-set('"+url+"/mask' 1x)")
+      const image=new Image()
+      const settled=new Promise(done=>{image.onload=image.onerror=done})
+      image.src=url+'/image'
+      await Promise.allSettled([settled,fetch(url+'/fetch')])
+    },outside+'/'+from)
+    await p.waitForTimeout(300)
+  }
+  assert.deepEqual(requests,[])
 })

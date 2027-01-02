@@ -93,6 +93,15 @@ export function defs(root) {
   if (!d) root.prepend(d=svg('defs'))
   return d
 }
+// SVG also allows definitions beside the artwork. Bring them along with the
+// ones in <defs> before their parent is discarded.
+const definitions=new Set(['linearGradient','radialGradient','pattern','clipPath','mask','filter','marker','symbol'])
+export function adoptDefs(root,parent) {
+  for (const el of [...parent.children]) {
+    if (el.localName==='defs') defs(root).append(...el.children)
+    else if (definitions.has(el.localName)) defs(root).append(el)
+  }
+}
 export function safeName(s) {
   return String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'').trim().replace(/\.svg$/i,'').slice(0,100) || 'Untitled'
 }
@@ -147,8 +156,11 @@ export function parseArt(source, {agent=false} = {}) {
         if (controls.has(k)) return
         if (agent && /^(?:data-md-|data-mooncut-|data-pivot|data-joint|data-limits)/.test(k)) return
       } else if (props.has(k)) {
+        const local=/^url\(\s*['"]?#[a-zA-Z0-9_.:-]+['"]?\s*\)$/.test(v)
+        // CSS can also load a file named by a plain string, as in
+        // image-set('…') or src('…'). Only font names need quotes.
         if (/\\|\/\*|@|var\s*\(|[;{}]/i.test(v) ||
-          /url\s*\(/i.test(v) && !/^url\(\s*['"]?#[a-zA-Z0-9_.:-]+['"]?\s*\)$/.test(v))
+          !local && (/url\s*\(/i.test(v) || k!=='font-family' && /\(.*['"]/s.test(v)))
           throw Error('Only self-contained SVG paint and effect references are supported.')
       } else if (!allowed.has(k) || k==='xmlns') return
       el.setAttribute(k,v)

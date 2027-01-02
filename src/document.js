@@ -1,5 +1,5 @@
 import {svg, xml, attrs, newArt, artBox, parseArt, ensureIds, list, matrix, localMatrix, setMatrix, moveTo, inOrder,
-  inherited, defs, remap, frameType, contents, insideFrame, frameBase, collectRefs, clamp, round, drawable,maxSVG} from './svg.js'
+  inherited, adoptDefs, remap, frameType, contents, insideFrame, frameBase, collectRefs, clamp, round, drawable,maxSVG} from './svg.js'
 import {booleanResult,operations,unionBox,bounds} from './paths.js'
 import {layoutText,minimumFrame,setTextFrame} from './text-layout.js'
 
@@ -233,7 +233,7 @@ export const documentMethods = {
       const children=[]
       for (const group of els) {
         if (group.localName!=='g' || frameType(group)) throw Error('Choose a group or use Release mask.')
-        for (const d of group.querySelectorAll(':scope > defs')) defs(this.art).append(...d.children)
+        adoptDefs(this.art,group)
         for (const el of list(group)) {
           for (const k of ['fill','stroke','fill-rule','stroke-width','font-family','font-size','stroke-linecap','stroke-linejoin']) {
             if (!el.hasAttribute(k) && group.hasAttribute(k)) el.setAttribute(k,group.getAttribute(k))
@@ -333,7 +333,7 @@ export const documentMethods = {
       remap(fragment,()=>this.fresh())
       const children=list(fragment)
       if (!children.length) throw Error('There is no artwork to paste.')
-      for (const d of fragment.querySelectorAll(':scope > defs')) defs(this.art).append(...d.children)
+      adoptDefs(this.art,fragment)
       const near=box.x<this.page.r && box.r>this.page.x && box.y<this.page.b && box.b>this.page.y
       const m=near ? new DOMMatrix().translate(12/this.scale,12/this.scale) :
         new DOMMatrix().translate(this.page.cx-box.cx,this.page.cy-box.cy)

@@ -2570,7 +2570,7 @@ test('Place keeps pasted pictures out of history on cancel, supports retry and n
   await run(reply=>jobs[3].resolve(reply),planetSVG)
   await p.getByRole('button',{name:'Review later'}).click()
   await p.getByRole('button',{name:'Review SVG'}).click()
-  await key('Escape')
+  await p.getByRole('button',{name:'Cancel',exact:true}).click()
   assert.equal(await data(),original)
   assert.deepEqual(await run(()=>[studio.selection,studio.undoStack.length,studio.waiting,studio.pending]),[['top'],0,null,null])
 }))
@@ -3686,4 +3686,176 @@ test('a manual handoff and unfinished pen path stay with their page while other 
   await cmd('agentMenu')
   await cmd('discard-request')
   assert.equal(await run(()=>studio.waiting),null)
+}))
+
+test('an SVG cannot name an outside file in a CSS image function',t=>editor(t,async({p,run,load,blank})=>{
+  const shape=attr=>art('<rect width="90" height="90" '+attr+'/>')
+  const outside=[
+    `mask="image-set('https://example.invalid/a.png' 1x)"`,
+    `style="mask:-webkit-image-set(&quot;https://example.invalid/a.png&quot; 1x)"`,
+    `mask="image-set(linear-gradient(red,blue) 1x,'https://example.invalid/a.png' 2x)"`,
+    `clip-path="src('https://example.invalid/a.svg#edge')"`
+  ]
+  for (const attr of outside) await assert.rejects(load(shape(attr)),/self-contained/,attr)
+  await blank()
+  await run(()=>studio.ask('Draw a square'))
+  await p.locator('dialog [name=reply]').fill(shape(outside[0]))
+  await p.getByRole('button',{name:'Preview'}).click()
+  assert.match(await p.locator('dialog .error').textContent(),/self-contained/)
+  // Quoted fonts, quoted fragment links and CSS filters stay inside the file.
+  for (const attr of [`font-family="'Avenir (Book)', serif"`,`mask="url('#m')"`,'style="filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))"'])
+    await load(art('<mask id="m"><rect width="50" height="50" fill="white"/></mask><rect width="90" height="90" '+attr+'/>'))
+}))
+
+test('closing a review by any route keeps the reply until it is applied or canceled',t=>editor(t,async({p,run,blank,key,data})=>{
+  await blank()
+  await run(reply=>{
+    studio.options.agent=async()=>reply
+    studio.setAgentMode('connected')
+  },art('<rect width="80" height="80" fill="#12ab34"/>'))
+  const ask=p.locator('.ask input'),dialog=p.locator('dialog'),proof=p.locator('dialog .proof')
+  const review=p.getByRole('button',{name:'Review edit'})
+  await ask.fill('Draw a green square')
+  await ask.press('Enter')
+  await proof.waitFor()
+  for (const close of [()=>key('Escape'),()=>p.mouse.click(4,450),()=>p.locator('dialog .close').click()]) {
+    await close()
+    await dialog.waitFor({state:'hidden'})
+    await review.click()
+    await proof.waitFor()
+  }
+  await p.getByRole('button',{name:'Apply edit'}).click()
+  await dialog.waitFor({state:'hidden'})
+  assert.match(await data(),/#12ab34/)
+  assert.equal(await review.count(),0)
+  await ask.fill('Draw another')
+  await ask.press('Enter')
+  await proof.waitFor()
+  await p.getByRole('button',{name:'Cancel',exact:true}).click()
+  await dialog.waitFor({state:'hidden'})
+  assert.equal(await review.count(),0)
+  assert.equal(await ask.isEditable(),true)
+}))
+
+test('closing the copy and paste dialog keeps a draft without trapping an empty request',t=>editor(t,async({p,blank,key})=>{
+  await blank()
+  const ask=p.locator('.ask input'),dialog=p.locator('dialog'),draft=p.locator('dialog [name=reply]')
+  const resume=p.getByRole('button',{name:'Paste reply'})
+  await ask.fill('Draw a square')
+  await ask.press('Enter')
+  await draft.waitFor()
+  await key('Escape')
+  await dialog.waitFor({state:'hidden'})
+  assert.equal(await ask.isEditable(),true)
+  await ask.press('Enter')
+  await draft.fill('<svg unfinished')
+  for (const close of [()=>key('Escape'),()=>p.mouse.click(4,450),()=>p.locator('dialog .close').click()]) {
+    await close()
+    await dialog.waitFor({state:'hidden'})
+    await resume.click()
+    assert.equal(await draft.inputValue(),'<svg unfinished')
+  }
+  await p.getByRole('button',{name:'Cancel',exact:true}).click()
+  await dialog.waitFor({state:'hidden'})
+  assert.equal(await resume.count(),0)
+}))
+
+// SVG allows paints, clips and symbols beside the artwork as well as in defs.
+const looseDefinitions='<linearGradient id="paint"><stop stop-color="crimson"/></linearGradient>'+
+  '<clipPath id="edge"><circle cx="60" cy="60" r="50"/></clipPath><symbol id="dot"><circle r="9"/></symbol>'
+const looseArtwork='<rect width="120" height="120" fill="url(#paint)" clip-path="url(#edge)"/><use href="#dot" x="30" y="30"/>'
+for (const [name,insert] of Object.entries({
+  'paste':({run})=>run(s=>studio.paste(s),art(looseDefinitions+looseArtwork)),
+  'ungroup':async({load,pick,key})=>{
+    await load(art('<g id="group">'+looseDefinitions+looseArtwork+'</g>'))
+    await pick('group')
+    await key('Control+Shift+g')
+  },
+  'an agent edit':async({p,run})=>{
+    await run(reply=>{
+      studio.options.agent=async()=>reply
+      studio.setAgentMode('connected')
+    },art(looseDefinitions+looseArtwork))
+    await p.locator('.ask input').fill('Draw a badge')
+    await p.locator('.ask input').press('Enter')
+    await p.getByRole('button',{name:'Apply edit'}).click()
+    await p.locator('dialog').waitFor({state:'hidden'})
+  }
+})) test('definitions outside defs survive '+name,t=>editor(t,async tools=>{
+  await tools.blank()
+  await insert(tools)
+  const links=await tools.run(()=>[...studio.art.querySelectorAll('[fill^="url("],[clip-path],use')].flatMap(el=>
+    ['fill','clip-path','href'].map(k=>el.getAttribute(k)?.match(/#([\w.:-]+)/)?.[1]).filter(Boolean)).map(id=>studio.find(id)?.localName || 'missing'))
+  assert.deepEqual(links.sort(),['clipPath','linearGradient','symbol'])
+}))
+
+test('Tab leaves the canvas in both directions and F toggles the panels',t=>editor(t,async({p,run,key})=>{
+  const canvas=p.locator('.view'),panels=p.locator('.side')
+  const onCanvas=()=>run(()=>studio.root.activeElement===studio.view)
+  await canvas.focus()
+  await key('Tab')
+  assert.equal(await onCanvas(),false)
+  await canvas.focus()
+  await key('Shift+Tab')
+  assert.equal(await onCanvas(),false)
+  assert.equal(await panels.isVisible(),true)
+  await canvas.focus()
+  await key('f')
+  assert.equal(await panels.isVisible(),false)
+  await key('f')
+  assert.equal(await panels.isVisible(),true)
+  // Hiding the focused control must not strand the next key press.
+  await p.locator('[data-cmd=history]').focus()
+  await key('f')
+  assert.equal(await panels.isVisible(),false)
+  assert.equal(await onCanvas(),true)
+}))
+
+test('menus open, move and close from the keyboard without nudging the selection',t=>editor(t,async({p,run,load,pick,key,data})=>{
+  await load(shapes)
+  await pick('base')
+  const original=await data()
+  const focused=()=>run(()=>studio.root.activeElement?.dataset.cmd)
+  const object=p.locator('nav [data-cmd=menu-Object]'),menu=p.getByRole('menu')
+  await object.focus()
+  await key('Enter')
+  // Group and Ungroup need a different selection, so they are skipped.
+  assert.equal(await focused(),'inside')
+  for (const [press,item] of [['ArrowDown','front'],['ArrowUp','inside'],['ArrowUp','alignMenu'],['ArrowDown','inside'],['End','alignMenu'],['Home','inside'],['End','alignMenu']]) {
+    await key(press)
+    assert.equal(await focused(),item,press)
+  }
+  await key('Enter')
+  assert.equal(await focused(),'align-x')
+  await key('Escape')
+  assert.equal(await menu.count(),0)
+  assert.equal(await focused(),'menu-Object')
+  await key('Enter')
+  await key('Tab')
+  assert.equal(await menu.count(),0)
+  assert.equal(await focused(),'menu-Path')
+  assert.equal(await data(),original)
+  await p.locator('nav [data-cmd=menu-View]').focus()
+  await key('Enter')
+  const grid=p.getByRole('menuitemcheckbox',{name:'Show grid'})
+  const shown=await grid.getAttribute('aria-checked')
+  await grid.press('Enter')
+  await p.locator('nav [data-cmd=menu-View]').focus()
+  await key('Enter')
+  assert.notEqual(await grid.getAttribute('aria-checked'),shown)
+}))
+
+test('a menu with nothing available still closes from the keyboard',t=>editor(t,async({p,run,blank,key})=>{
+  await blank()
+  const menu=p.getByRole('menu'),focused=()=>run(()=>studio.root.activeElement?.dataset.cmd)
+  assert.equal(await p.locator('nav [data-cmd=menu-Object]').count(),1)
+  for (const [close,next] of [['Tab','menu-Path'],['Escape','menu-Object']]) {
+    await p.locator('nav [data-cmd=menu-Object]').focus()
+    await key('Enter')
+    assert.equal(await menu.locator('.item:enabled').count(),0)
+    await key('ArrowDown')
+    await key(close)
+    assert.equal(await menu.count(),0,close)
+    assert.equal(await focused(),next)
+  }
 }))

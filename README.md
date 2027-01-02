@@ -33,7 +33,7 @@ Click **+** beside the page tabs for a blank page with the same dimensions. Use 
 
 Each page has its own editable SVG, zoom, selection, guides, undo history, prompt and agent request. You can copy artwork between pages. A dot marks unsaved changes. **Save SVG** and **Export** use the active page. Save each drawing you want to keep.
 
-Start a request, switch tabs and draw or start another request there. An hourglass marks a running job. A green sparkle marks a reply ready for review. Return to its tab and click **Review edit**. Choose **Review later** to put a preview aside. A failed request marks its tab and leaves the prompt available to retry. Closing a busy page asks before canceling its request.
+Start a request, switch tabs and draw or start another request there. An hourglass marks a running job. A green sparkle marks a reply ready for review. Return to its tab and click **Review edit**. Choose **Review later** to put a preview aside. Closing the preview with **Esc** or **×** also keeps the reply. **Cancel** discards it. A failed request marks its tab and leaves the prompt available to retry. Closing a busy page asks before canceling its request.
 
 ### Place an SVG or convert a picture
 
@@ -140,7 +140,7 @@ On a touch screen, start the drag on the thumbnail. On a narrow screen, open the
 - Select a shape and press **A** to edit its nodes. Drag a box from inside or outside the shape to select nodes. **Shift-drag** adds to the selection and **Shift-click** toggles one node. Drag a selected node or use the arrow keys to move the selection together. **Ctrl+A** selects all nodes on the active path, **Esc** clears the node selection and **V** returns to object selection.
 - Double-click anywhere on a segment in Node mode to add a node halfway along it, even on curves. The new node is selected so you can drag it or press **Delete** to remove it. With the pen, drag to create handles. Click the first point to close a path or press **Enter** to finish an open path.
 - **Path** contains Union, Difference, Intersection, Exclusion, Division, Cut path, Combine, Break apart and Object to path. Choose shapes at the same level in Layers. The top shape cuts the lower one, regardless of selection order. For an open Division, run the cutting path across the shape from edge to edge.
-- Scroll to zoom around the pointer. Pan with **Space** and drag, the middle mouse button, or **H**. Two fingers pan and zoom together. **0** fits the page, **1** sets actual size, **2** fits the selection, **Tab** toggles panels, and **?** shows shortcuts.
+- Scroll to zoom around the pointer. Pan with **Space** and drag, the middle mouse button, or **H**. Two fingers pan and zoom together. **0** fits the page, **1** sets actual size, **2** fits the selection, **F** toggles panels, and **?** shows shortcuts.
 
 ## Take turns with an agent
 

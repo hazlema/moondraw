@@ -1,4 +1,4 @@
-import {artBox,xml,esc,svg,newArt,defs,ensureIds,parseArt,matrix,localMatrix,setMatrix,list,inOrder,insideFrame,frameBase,remap,references,nameOf,collectRefs} from './svg.js'
+import {artBox,xml,esc,svg,newArt,adoptDefs,ensureIds,parseArt,matrix,localMatrix,setMatrix,list,inOrder,insideFrame,frameBase,remap,references,nameOf,collectRefs} from './svg.js'
 import {button,icon} from './shell.js'
 import {imageData,raster,svgBlob} from './files.js'
 import {checkOptions} from './provider-options.js'
@@ -57,6 +57,10 @@ export const agentMethods={
   installAgent() {
     this.$('dialog').addEventListener('close',e=>{
       if (!e.target.open) {
+        // Escape, the backdrop and × all end up here. Only Cancel and a
+        // finished action clear the unfinished request first.
+        this.unfinished?.()
+        this.unfinished=null
         this.clearProof()
         // Release file objects and image data held by closed forms.
         e.target.replaceChildren()
@@ -202,6 +206,12 @@ export const agentMethods={
       }
     }
   },
+  setAside(page,waiting) {
+    page.waiting=waiting
+    if (page===this.activePage) this.syncAgent()
+    else this.renderPages()
+    this.notice('Kept for later. Choose '+resumeLabel(waiting)+' when you’re ready.')
+  },
   resumeRequest() {
     if (!this.waiting) return
     const {session,reply,draft,place,guidance,error}=this.waiting
@@ -214,6 +224,7 @@ export const agentMethods={
     } catch (error) {this.notice(error.message)}
   },
   manual(session,draft='') {
+    const owner=this.activePage
     const pngName=session.place?'Source':'Selection'
     this.modal(session.place?'Convert image to SVG':'Edit with an agent',`<p>Copy this prompt to your model. ${session.request.png?'Attach the '+pngName.toLowerCase()+' PNG with it. ':''}Paste its SVG below to review the result.</p>
       <textarea class="code" aria-label="Prompt" readonly>${esc(session.request.brief)}</textarea>
@@ -225,6 +236,8 @@ export const agentMethods={
       <textarea class="code" name="reply" aria-label="Agent reply" required placeholder="Paste the complete SVG here">${esc(draft)}</textarea>`,
       'Preview',({reply})=>{this.showReply(session,reply);return false},true)
     const file=this.$('.reply-file'), area=this.$('textarea[name=reply]'), error=this.$('dialog .error')
+    // An empty dialog can simply close. The prompt is still in its field.
+    this.unfinished=()=>{if (area.value.trim()) this.setAside(owner,{session,draft:area.value})}
     this.$('.load-reply').onclick=()=>file.click()
     file.onchange=async()=>{
       const svg=file.files[0]
@@ -242,7 +255,8 @@ export const agentMethods={
       file.value=''
     }
     this.$('.keep-drawing').onclick=()=>{
-      this.waiting={session,draft:this.$('[name=reply]').value}
+      this.unfinished=null
+      this.waiting={session,draft:area.value}
       this.syncAgent()
       this.$('dialog').close()
       this.view.focus({preventScroll:true})
@@ -259,6 +273,7 @@ export const agentMethods={
     this.proofURLs=null
   },
   showReply(session,reply) {
+    const owner=this.activePage
     const art=readReply(reply)
     const result=xml(art)
     if (session.place) session=this.reviewPlacement(session)
@@ -279,20 +294,18 @@ export const agentMethods={
       <p class="hint">${hint} One undo restores the previous version.</p>`,
       session.place?'Place SVG':'Apply edit',()=>{
         this.applyReply(session,result)
+        this.unfinished=null
         if (!session.place) this.$('.ask input').value=''
         queueMicrotask(()=>this.view.focus({preventScroll:true}))
       },true)
+    this.unfinished=()=>this.setAside(owner,{session,reply})
     this.proofURLs=[]
     if (session.place) this.$('.edit-guidance').onclick=()=>this.placeDialog(session.place,session.place.guidance)
     if (this.options.standalone) {
       const later=document.createElement('button')
       later.type='button'
       later.textContent='Review later'
-      later.onclick=()=>{
-        this.waiting={session,reply}
-        this.syncAgent()
-        this.$('dialog').close()
-      }
+      later.onclick=()=>this.$('dialog').close()
       this.$('dialog .actions').prepend(later)
     }
     const buttons=[...this.root.querySelectorAll('[data-proof]')],image=this.$('dialog .proof')
@@ -337,7 +350,7 @@ export const agentMethods={
       return this.fresh()
     })
     const el=single?pieces[0]:svg('g',{'aria-label':preserve?nameOf(first):'Agent drawing'},...pieces)
-    for (const d of result.querySelectorAll(':scope > defs')) defs(root).append(...d.children)
+    adoptDefs(root,result)
     for (const prop of ['fill','stroke','stroke-width','stroke-linecap','stroke-linejoin','font-family','font-size','fill-rule','opacity','filter','clip-path','mask']) {
       if (result.hasAttribute(prop) && !el.hasAttribute(prop)) el.setAttribute(prop,result.getAttribute(prop))
     }

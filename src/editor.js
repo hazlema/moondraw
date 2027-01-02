@@ -172,6 +172,7 @@ export class SvgEditor {
   closePopup() {
     const popup=this.$('.popup')
     if (popup.contains(this.root.activeElement)) this.view.focus({preventScroll:true})
+    if (this.anchor?.ariaExpanded) this.anchor.ariaExpanded='false'
     popup.hidden=true
     popup.replaceChildren()
     this.anchor=null
@@ -195,20 +196,43 @@ export class SvgEditor {
     this.hideTip()
   }
   menu(items,anchor,point) {
-    this.popup('<div class="menu">'+items.map(row=>{
+    this.popup('<div class="menu" role="menu" tabindex="-1">'+items.map(row=>{
       if (!row) return '<hr>'
       const [cmd,text,glyph]=row
       const on=this.toggled(cmd)
       const kbd=(shortcuts[cmd]||'').replace('Ctrl',isMac?'⌘':'Ctrl')
-      return `<button class="item" data-cmd="${cmd}" ${this.disabled(cmd)?'disabled':''}><span class="slot">${on ? icon('check',15) : glyph?icon(glyph,15):''}</span>${esc(text)}<kbd>${esc(kbd)}</kbd></button>`
+      const role=on===undefined?'role="menuitem"':`role="menuitemcheckbox" aria-checked="${on}"`
+      return `<button class="item" ${role} tabindex="-1" data-cmd="${cmd}" ${this.disabled(cmd)?'disabled':''}><span class="slot">${on ? icon('check',15) : glyph?icon(glyph,15):''}</span>${esc(text)}<kbd>${esc(kbd)}</kbd></button>`
     }).join('')+'</div>',anchor,point)
+    if (anchor) anchor.ariaExpanded='true'
+    const first=this.$('.menu .item:not(:disabled)') || this.$('.menu')
+    first.focus({preventScroll:true})
+  }
+  menuKey(e) {
+    const menu=e.target.closest('.menu')
+    if (!menu) return false
+    const items=[...menu.querySelectorAll('.item:not(:disabled)')],i=items.indexOf(e.target),n=items.length
+    const next={ArrowDown:(i+1)%n,ArrowUp:(i+n-1)%n,Home:0,End:n-1}[e.key]
+    if (next!==undefined) {
+      e.preventDefault()
+      items[next]?.focus()
+      return true
+    }
+    if (e.key!=='Escape' && e.key!=='Tab') return false
+    // Return to the button that opened the menu. Tab then continues from it.
+    if (e.key==='Escape') e.preventDefault()
+    const {anchor}=this
+    this.closePopup()
+    anchor?.focus({preventScroll:true})
+    return true
   }
   modal(title,content,action,submit,wide=false) {
     this.closePopup()
     const dialog=this.$('dialog')
     this.clearProof()
+    this.unfinished=null
     dialog.classList.toggle('wide',wide)
-    dialog.innerHTML=`<form><h2>${esc(title)}</h2>${button('cancel-modal','x','Close','class="close"')}
+    dialog.innerHTML=`<form><h2>${esc(title)}</h2>${button('close-modal','x','Close','class="close"')}
       ${content}<p class="error" role="alert" hidden></p>
       <div class="actions">${submit?button('cancel-modal',null,'Cancel','','Cancel'):''}<button type="submit" class="primary">${esc(action||'Done')}</button></div></form>`
     dialog.querySelector('form').onsubmit=async e=>{
@@ -232,6 +256,7 @@ export class SvgEditor {
   bind() {
     const app=this.app
     app.addEventListener('keydown',e=>{
+      if (this.menuKey(e)) return
       if (e.target.matches('.spinner input') && ['ArrowUp','ArrowDown'].includes(e.key)) {
         e.preventDefault()
         this.stepNumber(e.target,e.key==='ArrowUp'?1:-1,true)
@@ -355,10 +380,9 @@ export class SvgEditor {
         '+':'union','=':'union','-':'difference','*':'intersection','8':'intersection','^':'exclusion','6':'exclusion','/':e.altKey?'cutpath':'division'
       })[k]
     } else {
-      cmd=({delete:'delete',backspace:'delete',d:'inside',x:'swap',home:'front',end:'back',pageup:'raise',pagedown:'lower',
+      cmd=({delete:'delete',backspace:'delete',d:'inside',x:'swap',f:'sidebar',home:'front',end:'back',pageup:'raise',pagedown:'lower',
         '0':'fit','1':'actual','2':'fitselection','+':'zoom-in','=':'zoom-in','-':'zoom-out',"'":'grid','%':'snap','?':'help'})[k]
       if (k==='r' && shift) cmd='rulers'
-      if (k==='tab' && (e.target===this.view || e.target===this.app || e.target===document.body)) cmd='sidebar'
       if (!cmd && !e.altKey) {
         const tool=Object.keys(tools).find(key=>tools[key][2].toLowerCase()===k)
         if (tool) cmd='tool-'+tool
@@ -415,7 +439,8 @@ export class SvgEditor {
     if (key in operations) return this.boolean(key)
     switch (key) {
       case 'close': break
-      case 'cancel-modal': this.$('dialog').close();break
+      case 'cancel-modal': this.unfinished=null;this.$('dialog').close();break
+      case 'close-modal': this.$('dialog').close();break
       case 'palette-add':addCurrentSwatch(this);break
       case 'palette-edit':editSwatches(this);break
       case 'escape': this.escape();break
@@ -497,7 +522,9 @@ export class SvgEditor {
       case 'rulers':this.rulers=!this.rulers;this.savePrefs();this.renderGrid();break
       case 'clearGuides':this.guides=[];this.renderGrid();break
       case 'transparent':this.transparent=!this.transparent;this.$('.paper').classList.toggle('transparent',this.transparent);break
-      case 'sidebar':this.app.classList.toggle(this.host.clientWidth<=810?'show-side':'panels-off');break
+      case 'sidebar':
+        if (this.$('.side').contains(this.root.activeElement)) this.view.focus({preventScroll:true})
+        this.app.classList.toggle(this.host.clientWidth<=810?'show-side':'panels-off');break
       case 'layers':case 'history':this.historyTab=key==='history';this.refresh();break
       case 'context':this.menu([['agent','Ask agent','sparkles'],['inside','Draw inside','inside'],['release','Release mask','unlink'],null,
         ['copy','Copy','copy'],['paste','Paste','clipboard-paste'],['duplicate','Duplicate','copy-plus'],['delete','Delete','trash-2'],null,

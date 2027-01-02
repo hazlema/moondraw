@@ -62,7 +62,7 @@ export const shortcuts = {
   group:'Ctrl+G',ungroup:'Ctrl+Shift+G',front:'Home',back:'End',raise:'Page Up',lower:'Page Down',
   inside:'D',grid:"'",snap:'%', fit:'0',actual:'1',fitselection:'2',rulers:'Shift+R',agent:'Ctrl+K',
   union:'Ctrl++',difference:'Ctrl+−',intersection:'Ctrl+*',exclusion:'Ctrl+^',division:'Ctrl+/',cutpath:'Ctrl+Alt+/',
-  combine:'Ctrl+Alt+K',breakapart:'Ctrl+Shift+K',convert:'Ctrl+Shift+C','tool-builder':'B',help:'?',sidebar:'Tab'
+  combine:'Ctrl+Alt+K',breakapart:'Ctrl+Shift+K',convert:'Ctrl+Shift+C','tool-builder':'B',help:'?',sidebar:'F'
 }
 export const menus={
   File:[
@@ -96,8 +96,8 @@ export function shell(standalone) {
   const split=(cmd,glyph,title)=>`<div class="split">${button(cmd,glyph,title,'','',18)}${button(cmd+'Menu','chevron-down',title.split('  ')[0]+' settings','class="more"','',13)}</div>`
   return `<div class="app" tabindex="-1">
     <header>
-      <button class="brand" data-cmd="menu-File" aria-label="MoonDraw file menu">${logo}<strong>MoonDraw</strong></button>
-      <nav>${Object.keys(menus).map(key=>`<button data-cmd="menu-${key}">${key}</button>`).join('')}</nav>
+      <button class="brand" data-cmd="menu-File" aria-haspopup="menu" aria-label="MoonDraw file menu">${logo}<strong>MoonDraw</strong></button>
+      <nav>${Object.keys(menus).map(key=>`<button data-cmd="menu-${key}" aria-haspopup="menu">${key}</button>`).join('')}</nav>
       ${standalone?`<div class="pages">
         ${button('add-page','plus','Add page','class="page-add"','',17)}
         <div class="page-tabs" role="tablist" aria-label="Pages"></div>
@@ -108,7 +108,7 @@ export function shell(standalone) {
         ${button('undo','undo-2','Undo  Ctrl+Z')}${button('redo','redo-2','Redo  Ctrl+Shift+Z')}
         ${sep}${button('save','save','Save SVG  Ctrl+S','class="save"')}
         ${button('export','download','Export  Ctrl+Shift+S','class="primary export"','Export',16)}
-        ${button('sidebar','panel-right','Toggle panels  Tab','class="sidebar-btn"')}
+        ${button('sidebar','panel-right','Toggle panels  F','class="sidebar-btn"')}
       </div>
     </header>
     <div class="bar">

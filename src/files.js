@@ -222,7 +222,7 @@ export const fileMethods={
       <p>Copy the prompt to your own model and paste the resulting SVG, or connect the local agent. Applying a reply takes one undo step.</p>`)
     const groups=[
       ['Draw',Object.values(tools).map(([,name,key])=>[name,key])],
-      ['Select & navigate',[['Select inside a group','Ctrl + click'],['Add to selection','Shift + click'],['Enter group or edit path','Double-click'],['Edit a layer name','F2'],['Pan','Space + drag'],['Zoom','Scroll'],['Fit canvas / selection','0 / 2'],['Toggle grid',"′"],['Ignore snapping','Hold Alt'],['Place a guide','Drag from ruler']]],
+      ['Select & navigate',[['Select inside a group','Ctrl + click'],['Add to selection','Shift + click'],['Enter group or edit path','Double-click'],['Edit a layer name','F2'],['Pan','Space + drag'],['Zoom','Scroll'],['Fit canvas / selection','0 / 2'],['Toggle panels','F'],['Toggle grid',"′"],['Ignore snapping','Hold Alt'],['Place a guide','Drag from ruler']]],
       ['Nodes',[['Select nodes','Drag a box'],['Add to selection','Shift + drag'],['Toggle one node','Shift + click'],['Select all nodes on the path','Ctrl + A'],['Clear node selection','Esc'],['Add a midpoint','Double-click segment']]],
       ['Shape Builder',[['Isolate one region','Click'],['Merge regions','Drag'],['Remove regions','Alt + click or drag'],['Cancel a stroke','Esc'],['Return to Move','V']]],
       ['Text',[['Label / wrapped box','T, click / drag'],['Edit with Move','Double-click text'],['Bold / italic / underline','Ctrl + B / I / U'],['New line','Enter'],['Finish text','Ctrl or Cmd + Enter'],['Cancel text edit','Esc']]],
