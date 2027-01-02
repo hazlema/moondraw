@@ -74,6 +74,12 @@ nav button{padding:0 9px;color:#d5d6df}
 .bar-scroll{min-width:0;overflow-x:auto;scrollbar-width:none}
 .tool-name{font-weight:600;gap:9px;padding:0 10px 0 4px;white-space:nowrap}
 .tool-name .ico{color:var(--accent)}
+.bar-scroll:has(.builder-modes)>.tool-options~*{display:none}
+.builder-modes{display:flex;align-items:center;gap:2px;padding:2px;background:var(--sunken);border-radius:7px}
+.builder-modes button,[data-cmd=builder-done]{min-height:26px;gap:4px;padding-inline:9px;font-size:12.5px;font-weight:550}
+.builder-modes [data-cmd=builder-remove][aria-pressed=true]{color:#ffbab9;background:#65393f}
+[data-cmd=builder-done] .ico{color:var(--accent)}
+.builder-info{color:var(--muted);font-size:12px;margin-left:12px;white-space:nowrap}
 .bar .bool-buttons button:disabled{opacity:.62}
 .bar .sep{margin-inline:11px}
 .bar .more,.split .more{padding:0 3px;min-width:16px}
@@ -547,6 +553,7 @@ dialog .setup{margin:0;line-height:1.65}
   .tool-options .dimension input[type=range]{display:none}
 }
 @container (max-width:810px){
+  .builder-info{display:none}
   .app,.app.embedded{--sidebar:0px;--head:45px;--bar:39px;--rail:46px}
   .side{display:none;position:absolute;grid-area:auto;right:0;top:calc(var(--head) + var(--bar));bottom:var(--foot);width:min(277px,85%);box-shadow:-7px 0 24px #10101642}
   .app.show-side .side{display:flex}
@@ -566,6 +573,8 @@ dialog .setup{margin:0;line-height:1.65}
   .dimension [data-compact]:before{content:attr(data-compact);font-size:12px}
 }
 @container (max-width:600px){
+  [data-cmd=builder-done] span{display:none}
+  .bar:has(.builder-modes) .tool-options{gap:4px}
   header{gap:5px;padding-inline:10px}
   .brand strong{font-size:16px}
   nav,.bar-end .sep,.bar-end [data-cmd^=zoom-],.bar .bool-buttons,.bar .bool-buttons+.sep{display:none}
@@ -593,6 +602,7 @@ dialog .setup{margin:0;line-height:1.65}
   .toast{width:max-content;max-width:78%}
 }
 @container (max-width:480px){
+  .bar:has(.builder-modes) .zoom-value{display:none}
   .bar:has(.tool-options:is([data-shape=star],[data-shape=ellipse],[data-shape=line])) .zoom-value{display:none}
   .tool-options[data-shape] .measure input[type=number]{width:49px}
   .tool-options[data-shape=star] .measure input[type=number]{width:28px}
@@ -601,6 +611,7 @@ dialog .setup{margin:0;line-height:1.65}
   .bar .inside span,.right .export span{display:none}
 }
 @container (max-width:360px){
+  .builder-modes button,[data-cmd=builder-done]{padding-inline:5px}
   .bar:has(.tool-options[data-shape]) .bar-end .more{display:none}
 }
 @media (max-height:800px){

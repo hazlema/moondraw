@@ -34,7 +34,8 @@ export const documentMethods = {
   },
   exportSVG() { return xml(this.art) },
   snapshot() {
-    return {svg:this.current,ids:[...this.selection],nodeSelection:this.nodeSelection,inside:this.inside,group:this.focusGroup}
+    return {svg:this.current,ids:[...this.selection],nodeSelection:this.nodeSelection,builderScope:this.builderScope,
+      inside:this.inside,group:this.focusGroup}
   },
   restore(state) {
     const previous=this.art.getAttribute('viewBox')
@@ -45,6 +46,7 @@ export const documentMethods = {
     this.focusGroup=state.group
     this.select(state.ids.map(id=>this.find(id)),false)
     if (this.tool==='node') this.nodeSelection=state.nodeSelection
+    if (this.tool==='builder') this.builderScope=state.builderScope
     if (previous!==this.art.getAttribute('viewBox')) this.fit()
     this.refresh()
   },
@@ -112,6 +114,7 @@ export const documentMethods = {
   select(nodes,update=true) {
     const unique=[...new Set(nodes.filter(el=>el && el!==this.art && this.art.contains(el)))]
     this.selection=unique.filter(el=>!unique.some(other=>other!==el && other.contains(el))).map(el=>el.id)
+    this.builderScope=null
     this.nodeIndex=null
     for (const node of unique) {
       for (let p=node.parentElement;p && p!==this.art;p=p.parentElement) if (p.id) this.expanded.add(p.id)

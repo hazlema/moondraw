@@ -5,6 +5,7 @@ import {swatchNavigation} from './swatches.js'
 import {renderTypeControls} from './type-controls.js'
 import {layerChildren,canContain,clipTarget} from './layers.js'
 import {operations,bounds} from './paths.js'
+import {prepareBuilder} from './builder.js'
 import {readShape,reshape} from './shapes.js'
 import {gridBasis,snapPresets,presetName,applyPreset} from './grid.js'
 import {readGradient,gradientCSS,gradientEditor} from './gradient.js'
@@ -142,11 +143,17 @@ export const panelMethods={
       this.$('.status').innerHTML=`<b>${count} ${count===1?'node':'nodes'} selected</b>Drag a selected node to move. Shift-click to toggle. Esc clears the selection.`
       return
     }
+    if (this.tool==='builder') {
+      const hint=this.builder.hint || (this.builderMode==='remove'?'Click or drag to remove regions. Undo restores the last stroke.':name[3])
+      this.$('.status').innerHTML='<b>Shape Builder</b>'+esc(hint)
+      return
+    }
     this.$('.status').innerHTML=`<b>${esc(this.inside?'Draw inside':name[1])}</b>${esc(this.inside?'Draw or drop layers inside. Press Esc to finish.':name[3])}`
   },
   refresh() {
     const focus=this.root.activeElement
     this.renderPages()
+    prepareBuilder(this)
     this.updateStatus()
     this.$('.resolution').textContent=`${round(this.page.w,2)} × ${round(this.page.h,2)} px`
     this.updatePrompt()
@@ -228,6 +235,16 @@ export const panelMethods={
     }
     delete wrap.dataset.shape
     if (kind==='text') return renderTypeControls(this,wrap)
+    if (kind==='builder') {
+      const count=this.builder.map?.areas.length
+      const info=this.builder.hint || count+(count===1?' region':' regions')
+      wrap.innerHTML=`<div class="builder-modes" role="group" aria-label="Shape Builder mode">
+        ${button('builder-merge','plus','Merge regions','','Merge',15)}
+        ${button('builder-remove','minus','Remove regions  Alt','','Remove',15)}
+        </div><i class="sep"></i>${button('builder-done','check','Finish Shape Builder  V','','Done',15)}
+        <span class="builder-info">${esc(info)}</span>`
+      return
+    }
     const content=({
       pencil:smoothing,
       node:button('corner-node',null,'Make corner','','Corner')+button('smooth-node',null,'Smooth node','','Smooth')+button('delete-node','trash-2','Delete node')

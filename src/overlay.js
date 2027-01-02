@@ -68,6 +68,29 @@ export const overlayMethods={
     const start=this.screen(pt(m.e,m.f)), s=this.scale
     return `<path transform="matrix(${s*m.a} ${s*m.b} ${s*m.c} ${s*m.d} ${start.x} ${start.y})" d="${esc(el.localName==='path'?el.getAttribute('d'):this.shapePath(el))}" fill="none" stroke="${color}" stroke-width="1.4" vector-effect="non-scaling-stroke"/>`
   },
+  builderSVG(nodes) {
+    const work=this.builder,d=this.drag
+    const painting=d?.kind==='builder'
+    const remove=painting?d.remove:this.builderMode==='remove' || !!(work?.hot && work.alt)
+    this.$('[data-cmd=builder-merge]')?.setAttribute('aria-pressed',!remove)
+    this.$('[data-cmd=builder-remove]')?.setAttribute('aria-pressed',remove)
+    if (!work?.map || work.art!==this.art) return nodes.map(el=>this.objectOutline(el)).join('')
+    const origin=this.screen(pt(0,0))
+    const edges=painting?work.map.areas.filter(r=>!d.painted.has(r)).map(r=>r.data).join(''):work.edges
+    let str=`<g transform="translate(${origin.x} ${origin.y}) scale(${this.scale})">
+      <path d="${edges}" stroke="#649bff" stroke-width="1.35" fill="none" vector-effect="non-scaling-stroke"/>`
+    const data=painting?d.data:work.hot?.data
+    if (data) {
+      const color=remove?'#ff4259':'#387aff'
+      str+=`<defs><pattern id="${work.pattern}" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="scale(${1/this.scale})">
+        <rect width="8" height="8" fill="${color}" opacity="${painting ? .4 : .22}"/>
+        <path d="M-1 1L1 -1M-1 9L9 -1M7 9L9 7" stroke="white" stroke-opacity=".65" stroke-width="1.5"/>
+      </pattern></defs>
+      <path class="builder-preview" d="${data}" fill="url(#${work.pattern})" stroke="${color}" stroke-width="2.4"
+        stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`
+    }
+    return str+'</g>'
+  },
   textOutline(el,b) {
     const m=matrix(el,this.art)
     const point=(col,row)=>this.screen(m.transformPoint(pt([b.x,b.cx,b.r][col],[b.y,b.cy,b.b][row])))
@@ -127,7 +150,8 @@ export const overlayMethods={
         const b=this.screenBox(d.area)
         str+=box(b,blue,'#6599ff12','4 3')+label(b.cx,b.b+19,round(d.area.w,1)+' × '+round(d.area.h,1))
       }
-    } else if (textBox) str+=this.textOutline(text,textBox)
+    } else if (mode==='builder') str+=this.builderSVG(nodes)
+    else if (textBox) str+=this.textOutline(text,textBox)
     else if (mode==='node' && nodes.length===1 && isShape(nodes[0])) {
       try {str+=this.nodeSVG(nodes[0])} catch {}
     } else if (nodes.length && ['select','node','text'].includes(mode) && !this.pen) {

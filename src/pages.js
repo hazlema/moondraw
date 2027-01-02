@@ -7,7 +7,7 @@ export function pageState() {
   return {
     art:null,page:null,title:'',epoch:0,current:null,saved:null,savedTitle:'',
     selection:[],expanded:new Set(),inside:null,focusGroup:null,guides:[],
-    tool:'select',nodeSelection:[],pen:null,penCursor:null,penTargets:null,
+    tool:'select',nodeSelection:[],builderScope:null,builderMode:'merge',pen:null,penCursor:null,penTargets:null,
     scale:1,pan:pt(0,0),fitted:true,transparent:false,
     undoStack:[],redoStack:[],historyTab:false,property:'style',effectType:null,
     pending:null,waiting:null

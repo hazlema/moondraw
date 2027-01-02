@@ -71,7 +71,7 @@ export const layerMethods={
     this.focusGroup=null
     // A swatch picked now should paint the next mark, never the outline.
     this.select([],false)
-    if (['select','node','zoom','hand','pipette'].includes(this.tool)) this.tool='pencil'
+    if (['select','node','builder','zoom','hand','pipette'].includes(this.tool)) this.tool='pencil'
     this.refresh()
     this.notice('Draw inside '+nameOf(target)+' · Esc to finish')
   },

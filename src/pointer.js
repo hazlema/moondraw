@@ -1,6 +1,7 @@
 import {svg,pt,clamp,round,distance,offset,pointsBox,list,contents,frameType,drawable,matrix,inherited,isShape} from './svg.js'
 import {pathData,asPath,asData,editGeometry,changePoint,movePoints,removePoint,simplePath,penData,baked,nearest,bounds} from './paths.js'
 import {radialAttrs} from './shapes.js'
+import {paintRegions,finishBuilder} from './builder.js'
 import {layoutText,minimumFrame,setTextFrame,textFrame,textValue} from './text-layout.js'
 import {tools} from './shell.js'
 
@@ -21,10 +22,12 @@ export const pointerMethods={
     if (this.inside && this.tool!==tool && ['rect','ellipse','pen','star','polygon','pencil','line','text'].includes(tool))
       this.select([],false)
     this.tool=tool
+    if (tool==='builder') this.builderMode='merge'
     this.hover=null
     this.nodeIndex=null
     if (tool==='node' && this.selection.length>1) this.select([],false)
     this.refresh()
+    if (tool==='builder' && this.builder.hint) this.notice(this.builder.hint)
   },
   cancelGesture() {
     const d=this.drag
@@ -131,7 +134,19 @@ export const pointerMethods={
     v.addEventListener('pointerup',safe(this.pointerUp))
     v.addEventListener('pointercancel',()=>this.cancelGesture())
     v.addEventListener('lostpointercapture',e=>{if(this.drag?.pointer===e.pointerId) this.cancelGesture()})
-    v.addEventListener('pointerleave',()=>{ if (!this.drag) {this.hover=null;this.hints=[];this.renderOverlay()} })
+    v.addEventListener('pointerleave',()=>{
+      if (this.drag) return
+      if (this.builder) this.builder.hot=null
+      this.hover=null
+      this.hints=[]
+      this.renderOverlay()
+    })
+    const modifier=e=>{
+      if (e.key!=='Alt' || !this.builder?.hot || this.drag || e.repeat) return
+      this.builder.alt=e.altKey
+      this.renderOverlay()
+    }
+    for (const type of ['keydown','keyup']) window.addEventListener(type,modifier,{signal:this.events.signal})
     v.addEventListener('dblclick',safe(this.doubleClick))
   },
   installPinch() {
@@ -187,6 +202,7 @@ export const pointerMethods={
       this.view.setPointerCapture(e.pointerId)
       this.drag={kind,pointer:e.pointerId,start:pixel,p,...data}
       this.hover=null
+      if (this.builder) this.builder.hot=null
       this.hints=[]
       return this.drag
     }
@@ -207,6 +223,19 @@ export const pointerMethods={
     }
     if (this.tool==='zoom') {this.zoom(e.altKey?.66667:1.5,pixel);return}
     const target=this.pointerTarget(e,pixel)
+    if (this.tool==='builder') {
+      const map=this.builder.map
+      if (e.shiftKey || !map) {
+        const toast=this.$('.toast')
+        if (toast.textContent===this.builder.hint) toast.hidden=true
+        begin('marquee',{target,add:e.shiftKey})
+      } else {
+        const d=begin('builder',{map,painted:new Set(),remove:e.altKey || this.builderMode==='remove'})
+        paintRegions(d,[p])
+        this.renderOverlay()
+      }
+      return
+    }
     if (this.tool==='pipette') {
       const hit=this.hit(e.target,true)
       if (hit) this.setStyle(this.paintTarget,inherited(hit,e.shiftKey?'stroke':'fill','#000000'))
@@ -286,6 +315,16 @@ export const pointerMethods={
       const handle=this.handleAt(pixel)
       const guide=this.tool==='select' && this.guideAt(pixel)
       this.view.style.cursor=this.space?'grab':handle?.cursor || (guide ? guide.axis==='x'?'ew-resize':'ns-resize' : cursors[this.tool] || 'crosshair')
+      if (this.tool==='builder') {
+        const work=this.builder
+        const hot=!this.space && !e.shiftKey && work.map?.at(p)
+        if (work.hot!==hot || work.alt!==e.altKey) {
+          work.hot=hot
+          work.alt=e.altKey
+          this.renderOverlay()
+        }
+        return
+      }
       const hit=!handle && ['select','node'].includes(this.tool) && this.pointerTarget(e,pixel)
       if (this.pen?.length) {
         this.penCursor=this.snapPoint(p,this.penTargets,e.altKey)
@@ -299,6 +338,12 @@ export const pointerMethods={
     }
     if (d.pointer!==e.pointerId || !d.changed && distance(pixel,d.start)<2) return
     d.changed=true
+    if (d.kind==='builder') {
+      const points=(e.getCoalescedEvents?.() || []).map(sample=>this.world(this.local(sample)))
+      points.push(p)
+      if (paintRegions(d,points)) this.renderOverlay()
+      return
+    }
     if (d.kind==='pan') {
       this.pan=pt(d.pan.x+pixel.x-d.start.x,d.pan.y+pixel.y-d.start.y)
       this.fitted=false
@@ -390,6 +435,7 @@ export const pointerMethods={
     this.drag=null
     this.hints=[]
     this.view.style.cursor=cursors[this.tool]||'crosshair'
+    if (d.kind==='builder') return finishBuilder(this,d)
     if (d.kind==='text-box') {
       const box=d.area && d.area.w*this.scale>=8?d.area:null
       return this.editText(box?null:d.el,{pos:d.p,box,click:pt(e.clientX,e.clientY)})
@@ -411,6 +457,8 @@ export const pointerMethods={
       }
     }
     if (d.kind==='marquee') {
+      if (this.tool==='builder' && d.add && this.builderScope)
+        this.select(this.builderScope.map(id=>this.find(id)),false)
       if (d.area) {
         const b=d.area
         const parent=contents(this.find(this.inside)) || this.find(this.focusGroup) || this.art
@@ -420,6 +468,8 @@ export const pointerMethods={
           return b.x<=s.x && b.r>=s.r && b.y<=s.y && b.b>=s.b
         })
         this.select([...(d.add?this.selected():[]),...hits],false)
+      } else if (this.tool==='builder') {
+        if (d.target || !d.add) this.pick(d.target,d.add,false)
       } else if (this.focusGroup) this.escape()
     }
     if (d.before && d.changed) this.commit(({move:'Move',node:'Edit nodes',size:'Resize',reflow:'Resize text box',rotate:'Rotate'})[d.kind],d.before)

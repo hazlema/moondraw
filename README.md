@@ -95,6 +95,16 @@ Use **Move** (**V**) to select a shape and bring its settings back to the top ba
 
 With nothing selected, the Star, Polygon and Rectangle controls set the next shape's defaults. Moving, resizing and rotating preserve the shape controls. Editing individual nodes or choosing **Path → Object to path** turns the shape into a freeform curve.
 
+### Shape Builder
+
+Select overlapping shapes or paths at the same level in Layers, then press **B** or choose **Path → Shape Builder**. You can also start with the tool and drag a selection box. **Shift-click** adds or removes shapes.
+
+- Hover to see a region. **Click** to separate it into an editable piece.
+- **Drag** across regions to merge them. The first region supplies the paint. For example, start on the red side of two overlapping circles and drag through the overlap to make it red too.
+- **Alt-click** or **Alt-drag** to cut regions away. On a touchscreen, switch between **Merge** and **Remove** in the top bar.
+
+An open line or curve can divide a shape where it crosses the outline. You can recolor a new piece immediately and keep painting across the other pieces. **Esc** cancels a stroke in progress, and each finished edit takes one undo step. Choose **Done** or press **V** to move the result.
+
 ### Group, reorder and mask layers
 
 Select layers at the same level and press **Ctrl+G** to group them. **Ctrl+Shift+G** ungroups an ordinary group. To add a layer to an existing group, drag it onto the middle of the group's row. Layers that were below the group stay behind its artwork.

@@ -374,6 +374,7 @@ export class SvgEditor {
     if (!this.$('.popup').hidden) return this.closePopup()
     if (this.typing) return this.finishText(false)
     if (this.drag || this.pen) return this.cancelGesture()
+    if (this.tool==='builder') return this.switchTool('select')
     if (this.tool==='node' && this.nodeIndex) {this.nodeIndex=null;return this.refresh()}
     if (this.inside) return this.finishInside()
     else if (this.focusGroup) {
@@ -468,6 +469,11 @@ export class SvgEditor {
         break
       }
       case 'corner-node':case 'smooth-node':this.adjustNode(key==='smooth-node');break
+      case 'builder-merge':case 'builder-remove':
+        this.builderMode=key.slice(8)
+        this.refresh()
+        break
+      case 'builder-done':this.switchTool('select');break
       case 'shape-less':case 'shape-more': {
         const input=this.$('.stepper input')
         input.stepUp(key==='shape-more'?1:-1)

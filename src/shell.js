@@ -4,6 +4,7 @@ import {operations} from './paths.js'
 const custom={
   select:'<path fill="currentColor" stroke-width="1.2" d="M5 3L21 13 13 14 9 21Z"/>',
   node:'<path d="M4 4L20 13 12 14 8 21Z"/><rect x="2" y="2" width="4" height="4" fill="currentColor"/>',
+  builder:'<circle cx="9" cy="10" r="7"/><circle cx="15" cy="10" r="7"/><path fill="currentColor" stroke="none" d="M12 3.68a7 7 0 0 1 0 12.64 7 7 0 0 1 0-12.64Z"/><path d="M17 16v6m-3-3h6"/>',
   ellipse:'<ellipse cx="12" cy="12" rx="10" ry="8"/>',
   line:'<path d="M5 19L19 5"/><circle cx="4" cy="20" r="1.5"/><circle cx="20" cy="4" r="1.5"/>',
   inside:'<circle cx="12" cy="12" r="9"/><path d="M4 16L10 10 17 19M14 14L18 10 21 13"/><circle cx="14" cy="7" r="1.2" fill="currentColor"/>',
@@ -42,6 +43,7 @@ const nodeHint='Drag a box to select nodes. Shift adds to the selection.'
 export const tools={
   select:['select','Move','V','Drag to move. Shift-click to add, double-click to go inside.'],
   node:['node','Node','A',nodeHint+' Double-click a segment to add a midpoint.'],
+  builder:['builder','Shape Builder','B','Click to isolate a region. Drag to merge. Alt-drag to remove. Shift-click to change the selection.'],
   pen:['pen-tool','Pen','P','Click for corners or drag for curves. Click the first node to close, Enter to finish.'],
   pencil:['pencil','Pencil','N','Drag to draw a freehand line.'],
   line:['line','Line','L','Drag to draw. Shift constrains the angle.'],
@@ -60,7 +62,7 @@ export const shortcuts = {
   group:'Ctrl+G',ungroup:'Ctrl+Shift+G',front:'Home',back:'End',raise:'Page Up',lower:'Page Down',
   inside:'D',grid:"'",snap:'%', fit:'0',actual:'1',fitselection:'2',rulers:'Shift+R',agent:'Ctrl+K',
   union:'Ctrl++',difference:'Ctrl+−',intersection:'Ctrl+*',exclusion:'Ctrl+^',division:'Ctrl+/',cutpath:'Ctrl+Alt+/',
-  combine:'Ctrl+Alt+K',breakapart:'Ctrl+Shift+K',convert:'Ctrl+Shift+C',help:'?',sidebar:'Tab'
+  combine:'Ctrl+Alt+K',breakapart:'Ctrl+Shift+K',convert:'Ctrl+Shift+C','tool-builder':'B',help:'?',sidebar:'Tab'
 }
 export const menus={
   File:[
@@ -78,7 +80,8 @@ export const menus={
     ['front','Bring to front','bring-to-front'],['raise','Raise','move-up'],['lower','Lower','move-down'],['back','Send to back','send-to-back'],
     null,['flip-x','Flip horizontally','flip-horizontal-2'],['flip-y','Flip vertically','flip-vertical-2'],['alignMenu','Align…','align']
   ],
-  Path:Object.entries(operations).map(([id,label])=>[id,label,({convert:'spline',breakapart:'ungroup',combine:'combine'})[id]||id]),
+  Path:[['tool-builder','Shape Builder','builder'],null,
+    ...Object.entries(operations).map(([id,label])=>[id,label,({convert:'spline',breakapart:'ungroup',combine:'combine'})[id]||id])],
   View:[
     ['fit','Fit drawing','maximize'],['actual','Actual size','focus'],['fitselection','Zoom to selection','scan'],null,
     ['grid','Show grid','grid-3x3'],['gridMenu','Grid settings…','settings-2'],['snap','Enable snapping','magnet'],['snapMenu','Snapping settings…','settings-2'],
@@ -127,7 +130,8 @@ export function shell(standalone) {
     </div>
     <aside class="rail" aria-label="Drawing tools">
       <div class="tools">
-        ${tool('select')}${tool('node',nodeHint)}${sep}${tool('pen')}${tool('pencil')}${tool('line')}${sep}
+        ${tool('select')}${tool('node',nodeHint)}${tool('builder','Select shapes, then drag across regions to merge.')}${sep}
+        ${tool('pen')}${tool('pencil')}${tool('line')}${sep}
         ${tool('rect')}${tool('ellipse')}${tool('star')}${tool('polygon')}${tool('text')}
         ${button('place','image','Place SVG or image','class="tool"','',19)}${sep}
         ${tool('pipette')}${tool('hand')}${tool('zoom')}
