@@ -68,7 +68,8 @@ printf '%s' "$HOME/Test copy.svg"
 
 test('desktop checks only on request, separates manual and daily checks, and remembers opting out',async t=>{
   const calls=[]
-  let release={tag_name:'v0.1.0'}
+  const {version}=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'))
+  let release={tag_name:'v'+version}
   const page=await desktop(t,{fetchVersion:async(url,options)=>{
     calls.push([url,Object.keys(options)])
     return Response.json(release)
