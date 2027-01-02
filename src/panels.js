@@ -330,7 +330,8 @@ export const panelMethods={
   },
   paintCSS(value) {
     if (value==='none') return none
-    const gradient=readGradient(this.find(refId(value)),this.art)
+    const paint=this.find(refId(value))
+    const gradient=paint && readGradient(paint,this.art,this.gradientTargets()[0])
     if (gradient) return gradientCSS(gradient) || '#9899a2'
     return plainColor(value)?value:'#9899a2'
   },
@@ -498,8 +499,8 @@ export const panelMethods={
     this.renderInspector()
     if (fromPanel) anchor=this.$('.inspector [data-cmd="paint-'+k+'"]')
     const value=this.displayStyle()[k]
-    const original=readGradient(this.find(refId(value)),this.art)
     const targets=k==='fill' && this.canEdit()?this.gradientTargets():[]
+    const original=readGradient(this.find(refId(value)),this.art,targets[0])
     const pad=document.createElement('div')
     pad.className='pad paint-pad'
     const solid=document.createElement('div')

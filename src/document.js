@@ -2,6 +2,7 @@ import {svg, xml, attrs, newArt, artBox, parseArt, ensureIds, list, matrix, loca
   inherited, adoptDefs, remap, frameType, contents, insideFrame, frameBase, collectRefs, clamp, round, drawable,maxSVG} from './svg.js'
 import {booleanResult,operations,unionBox,bounds} from './paths.js'
 import {layoutText,minimumFrame,setTextFrame} from './text-layout.js'
+import {gradientBase} from './gradient-geometry.js'
 
 export const documentMethods = {
   fresh(art=this.art) {
@@ -375,7 +376,8 @@ export const documentMethods = {
     if (el?.localName==='g') {
       const targets=this.gradientTargets([el])
       const first=inherited(targets[0],'fill',null)
-      if (first?.startsWith('url(') && targets.every(n=>inherited(n,'fill',null)===first)) fill=first
+      const base=gradientBase(this.art,first)
+      if (base && targets.every(n=>gradientBase(this.art,inherited(n,'fill',null))===base)) fill=first
     }
     return {fill,stroke:get('stroke','none'),'stroke-width':get('stroke-width',1),opacity}
   },

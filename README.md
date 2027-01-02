@@ -51,7 +51,9 @@ Place remembers the original group or **Draw inside** layer while you work. If t
 
 Select a shape and click the **Fill** swatch in Appearance or the left toolbar. The popup opens on the current fill type. In **Solid**, pick a color or choose **No paint** to apply it immediately.
 
-Switch to **Gradient** to preview a horizontal, vertical or radial fill. Click a node below the preview to change its color and opacity. The checkerboard shows transparency. You can switch to **Solid** and back without losing your gradient draft while the popup is open.
+Switch to **Gradient** to preview the fill on your artwork. Drag the compass or enter an **Angle**. The pointer aims toward the last color. **Horizontal** points right (0°) and **Vertical** points down (90°). Hold **Shift** while dragging to snap to 15° steps, or focus the dial and use the arrow keys for 1° steps. Choose **Radial** for a fill that spreads out from the center.
+
+The strip always runs from the first color to the last. Click a node below it to change its color and opacity. The checkerboard shows transparency. You can switch to **Solid** and back without losing your gradient draft while the popup is open.
 
 - **Add node** inserts a node at 50% and samples the gradient there. Drag it along the strip or enter a **Position**. The arrows beside the node count let you select overlapping nodes.
 - Click the trash icon or press **Delete** on a node to remove it. At least two nodes remain.
