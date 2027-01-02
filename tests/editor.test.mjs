@@ -3859,3 +3859,43 @@ test('a menu with nothing available still closes from the keyboard',t=>editor(t,
     assert.equal(await focused(),next)
   }
 }))
+
+// Linux browsers paste the highlighted text on a middle click. Elsewhere the
+// click does nothing, so only the last check depends on the platform.
+test('panning or clicking with the middle button never pastes, while Ctrl+V still does',t=>editor(t,async({p,run,load,pick,key,data,xy})=>{
+  await load(shapes)
+  await pick('base')
+  await key('Control+c')
+  const original=await data(),ask=p.locator('.ask input'),count=()=>p.locator('.paper rect').count()
+  await ask.fill('highlighted')
+  await ask.dblclick()
+  const at=await xy(500,400),middle={button:'middle'}
+  await p.mouse.click(...at,middle)
+  const before=await run(()=>({...studio.pan}))
+  const panel=await p.locator('.side').boundingBox()
+  for (const end of [[at[0]+60,at[1]+40],[panel.x+80,panel.y+90]]) {
+    await p.mouse.move(...at)
+    await p.mouse.down(middle)
+    await p.mouse.move(...end,{steps:4})
+    await p.mouse.up(middle)
+  }
+  assert.notDeepEqual(await run(()=>({...studio.pan})),before)
+  await p.locator('.side .tabs').first().click(middle)
+  assert.equal(await data(),original)
+  await p.locator('.view').focus()
+  // Right away, before any timer the middle click may have left behind.
+  await key('Control+v')
+  await p.locator('.paper rect').nth(1).waitFor()
+  assert.equal(await count(),2)
+  await key('t')
+  await p.mouse.click(...await xy(120,400))
+  await p.keyboard.type('Label')
+  await p.locator('.text-input').click(middle)
+  assert.equal(await p.locator('.text-input').inputValue(),'Label')
+  await key('Escape')
+  if (process.platform==='linux') {
+    await ask.fill('')
+    await ask.click(middle)
+    assert.notEqual(await ask.inputValue(),'')
+  }
+}))

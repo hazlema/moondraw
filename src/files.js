@@ -92,7 +92,20 @@ export const fileMethods={
         this.readFile(e.dataTransfer.files[0],e.shiftKey?'place':'auto',this.world(this.local(e)))
       }
     })
+    // Linux browsers paste the highlighted text on a middle click, even one
+    // that ends a pan. No mouse event cancels that in every browser, but the
+    // paste always arrives before the next task. Fields off the canvas keep it.
+    let middleClick=false
+    const allowPaste=()=>{middleClick=false}
+    this.app.addEventListener('pointerup',e=>{
+      if (e.button!==1 || e.target.matches('input,textarea') && !this.view.contains(e.target)) return
+      middleClick=true
+      setTimeout(allowPaste)
+    },true)
+    // A real Ctrl+V starts with a key press, which can overtake the timer.
+    document.addEventListener('keydown',allowPaste,{capture:true,signal})
     document.addEventListener('paste',e=>{
+      if (middleClick) {e.preventDefault();return}
       const path=e.composedPath()
       const background=this.options.standalone && [document.body,document.documentElement].includes(e.target)
       if (this.$('dialog').open || !background && !path.includes(this.host) ||
