@@ -3,3 +3,6 @@ dist/
 test-results/
 scratch/
 /MoonDraw-handoff.md
+
+/src-tauri/target/
+/src-tauri/gen/

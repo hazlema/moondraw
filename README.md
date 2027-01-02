@@ -1,6 +1,10 @@
 # MoonDraw
 
-Open [MoonDraw.html](MoonDraw.html) in a desktop browser. The file contains the editor, font, icons, curve math and an editable example. You can draw, save, reopen and export with the network disconnected.
+Draw and edit SVGs by hand, or select part of a drawing and describe the change you want. Preview the result before you apply it.
+
+**[Download MoonDraw for Linux, Windows or Intel Mac](https://github.com/hazlema/moondraw/releases/latest)** · [Desktop setup](docs/desktop.md) · [Try an edit offline](#try-the-cockpit-edit-offline)
+
+For the browser version, download [MoonDraw.html](https://github.com/hazlema/moondraw/raw/refs/heads/main/MoonDraw.html) and open it locally. The file contains the editor, font, icons, curve math and an editable example. Both versions let you draw, save, reopen and export offline.
 
 ![MoonDraw with the editable Starling spacecraft](docs/MoonDraw.png)
 
@@ -150,9 +154,9 @@ Select a drawing, some shapes on the same layer level, a photo composition or a 
 
 ### Try the cockpit edit offline
 
-1. Choose **File → Open Starling example** if needed. Expand **Starling** in Layers and select **Cockpit window**.
+1. Choose **Copy & paste** in Agent settings if you have a connected provider. Choose **File → Open Starling example** if needed. Expand **Starling** in Layers and select **Cockpit window**.
 2. Enter “Shatter this window, keeping the rim” below the drawing. In the single-file app this prepares a prompt. Nothing is sent automatically.
-3. For this demo, click **Load SVG…** in the reply dialog and pick [examples/Cracked-window.svg](examples/Cracked-window.svg). This is an included, hand-authored sample response.
+3. For this demo, click **Load SVG…** in the reply dialog and pick [examples/Cracked-window.svg](examples/Cracked-window.svg). This hand-authored reply is also in [the desktop app’s resources](docs/desktop.md#try-the-example).
 4. Click **Preview**. Compare **In drawing**, **Original** and **Reply only**. Apply, move the window by hand, then undo twice. The first undo reverses the move and the second restores the old window.
 
 For a real turn, **Copy prompt** to your model and attach the selection PNG if offered. Choose **Keep drawing** while you wait, then **Paste reply** to resume. A reply can be SVG text, a fenced SVG, or a JSON object with an `svg` string. An edit to the requested artwork invalidates the old reply. Changes elsewhere survive.
@@ -161,7 +165,7 @@ MoonDraw sends the prompt and selected SVG with the local definitions it needs. 
 
 ### Agent settings and installed CLIs
 
-The single HTML file works offline with **Copy & paste**. To use a local CLI, sign in to it in your terminal, run `npm start` from the MoonDraw folder with Node.js installed, then open [127.0.0.1:4321](http://127.0.0.1:4321). The gear in the header and **Sparkles → Agent settings** open the same settings.
+The single HTML file works offline with **Copy & paste**. To use a local CLI, sign in to it in your terminal and launch the [desktop app](docs/desktop.md). For the browser, run `npm start` from the MoonDraw folder with Node.js installed, then open [127.0.0.1:4321](http://127.0.0.1:4321). The gear in the header and **Sparkles → Agent settings** open the same settings.
 
 Choose an installed provider and a model, or leave the model at **CLI default**. **Custom model…** accepts an exact model ID. Pick an effort level or enable fast mode where available. A lightning bolt beside the provider shows when fast mode is selected. The provider determines model access and pricing. Fast mode can increase usage.
 
@@ -175,7 +179,7 @@ Settings are remembered per provider in this browser and apply to new requests a
 | OpenCode | `opencode` | Recent and favorite models when available, `provider/model` IDs and effort variants | `MOONDRAW_OPENCODE_BIN` |
 | Cursor Agent | `cursor-agent` | Custom model ID or CLI default. Vector selections only | `MOONDRAW_CURSOR_BIN` |
 
-MoonDraw looks for supported executables on the server process’s `PATH`. Use the refresh button beside **Provider** after installing a CLI. If you changed `PATH`, restart the server from a terminal that sees the change. For an executable outside `PATH`, set its override to the executable path before starting MoonDraw. Paths may contain spaces. Set `PORT` to change the listening port.
+MoonDraw looks for supported executables on the server process’s `PATH`. Use the refresh button beside **Provider** after installing a CLI. If you changed `PATH`, restart the app or server from a terminal that sees the change. For an executable outside `PATH`, set its override to the executable path before starting MoonDraw. Paths may contain spaces. Set `PORT` for the browser server or `MOONDRAW_DESKTOP_PORT` for the desktop app.
 
 Discovery checks executables and local model metadata without running a drawing job or testing sign-in. Codex is selected on first use if available. If your saved provider is missing, MoonDraw uses **Copy & paste**. Only submitting a connected request launches a CLI. The configured model service receives the request and may charge for it. Click **×** in the prompt bar to cancel.
 

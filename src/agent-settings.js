@@ -136,7 +136,7 @@ export const settingsMethods={
     if (rescan) rescan.onclick=async()=>{
       rescan.disabled=true
       try {
-        const response=await fetch('/providers',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',redirect:'error'})
+        const response=await fetch('providers',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',redirect:'error'})
         if (!response.ok) throw Error()
         const data=await response.json()
         if (!box.isConnected || !this.$('dialog').open) return

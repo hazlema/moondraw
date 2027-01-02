@@ -457,6 +457,8 @@ dialog p.error{color:#ffb3a6;margin:8px 0}
 .about-sky button:is(:hover,:focus-visible) .ico{opacity:1}
 .about-sky button:focus-visible{outline-offset:-2px}
 .about-version{margin-right:auto;color:var(--muted);font-size:12px}
+.release-link{margin-bottom:10px}
+.release-link input{flex:1}
 @media (min-width:530px) and (max-height:510px){
   dialog:has(.about){width:600px;padding-block:12px}
   dialog:has(.about) h2{margin-bottom:9px}

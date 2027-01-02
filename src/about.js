@@ -79,7 +79,7 @@ export function showAbout(editor) {
     <div class="about-sky"><button type="button" aria-label="Make the cow jump again" hidden>${icon('rotate-ccw',16)}</button></div>
     <div><p>A vector sketchbook for drawing by hand and collaborating with an agent.</p>
     <p class="hint">Built with native SVG, Paper.js geometry, DM Sans and Lucide icons. Third-party notices are included in this file.</p></div></div>`)
-  editor.$('dialog .actions').insertAdjacentHTML('afterbegin','<span class="about-version">Version 0.1.0</span>')
+  editor.$('dialog .actions').insertAdjacentHTML('afterbegin','<span class="about-version">Version '+__version+'</span>')
   const replay=editor.$('dialog .about-sky button')
   replay.before(scene)
   if (!scene.animate || !scene.getAnimations) return

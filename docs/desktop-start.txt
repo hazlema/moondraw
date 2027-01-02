@@ -1,0 +1,21 @@
+MoonDraw
+
+Extract the entire archive and keep its files together. Open MoonDraw.exe
+on Windows or run ./MoonDraw on Linux. Node.js is included.
+
+Windows needs the Microsoft Edge WebView2 Runtime. If it is missing, get
+the Evergreen Runtime from https://developer.microsoft.com/microsoft-edge/webview2/
+Linux needs GTK 3 and a recent WebKitGTK 4.1.
+
+Start with the Starling spacecraft or choose File > New drawing.
+Press R to draw a rectangle, E for an ellipse, and V to move shapes.
+Save each drawing with Ctrl+S. File > Save as lets you choose a new file.
+Export saves a separate SVG or PNG in Downloads.
+Find the sample drawing and cockpit edit in resources/examples.
+
+You can work offline without signing in. To use an optional agent,
+install its command-line tool, sign in through your terminal, then
+open Agent settings in MoonDraw. Review edits before applying them.
+Use Help > Check for updates to check GitHub or enable daily checks.
+
+https://github.com/hazlema/moondraw

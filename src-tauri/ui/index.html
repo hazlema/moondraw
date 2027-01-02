@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<title>MoonDraw</title>
+<style>
+  body{background:#1b1b22;color:#f1f0f6;font:15px/1.55 system-ui,sans-serif;margin:32px}
+  strong{color:#c1abff} h1{font-size:23px;margin:16px 0 8px}p{margin:0;color:#cac8d7}
+</style>
+</head>
+<body>
+<strong>MoonDraw</strong>
+<h1>Couldn’t start the editor</h1>
+<p id="detail">Extract the whole archive, then open MoonDraw again.</p>
+<script>
+const help={
+  busy:'The desktop port is already in use. Close the other copy of MoonDraw or set MOONDRAW_DESKTOP_PORT to a free port and reopen the app.',
+  files:'The app files are missing. Keep the MoonDraw executable and its resources folder together when moving the app.',
+  node:'The server runtime could not start. Restore the bundled Node executable or set MOONDRAW_NODE to the path of Node.js 22 or later.',
+  startup:'Check the extracted resources folder and the MOONDRAW_DESKTOP_PORT setting. If you use the slim build, make sure Node.js 22 or later is available on your PATH.'
+};
+if(help[window.startupError])document.querySelector('#detail').textContent=help[window.startupError];
+</script>
+</body>
+</html>

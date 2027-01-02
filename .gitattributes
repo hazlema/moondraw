@@ -1,0 +1,5 @@
+# Keep the embedded editor and its inputs byte-identical on all build hosts.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary

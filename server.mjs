@@ -11,8 +11,8 @@ export {codexDrawing} from './providers.mjs'
 
 const limit=6*1024*1024
 const fields=new Set(['brief','png','provider','model','effort','fast'])
-export function makeServer(draw=cliDrawing,{env=process.env}={}) {
-  const dialog=desktopSave(env)
+export function makeServer(draw=cliDrawing,{env=process.env,prefix='/',nativePicker,fetchVersion}={}) {
+  const dialog=desktopSave(env,nativePicker)
   return createServer(async(req,res)=>{
     const reply=(status,object)=>{
       if (!res.destroyed) res.writeHead(status,{'Content-Type':'application/json'}).end(JSON.stringify(object))
@@ -21,19 +21,41 @@ export function makeServer(draw=cliDrawing,{env=process.env}={}) {
     res.setHeader('Cache-Control','no-store')
     res.setHeader('X-Frame-Options','DENY')
     res.setHeader('X-Content-Type-Options','nosniff')
+    res.setHeader('Referrer-Policy','strict-origin')
+    res.setHeader('Cross-Origin-Resource-Policy','same-origin')
     if (!['127.0.0.1:'+port,'localhost:'+port].includes(host)) return reply(403,{})
+    if (!req.url.startsWith(prefix)) return reply(404,{})
+    req.url=req.url.slice(prefix.length-1)
     if (req.method==='GET' && req.url==='/') {
       const html=await readFile(new URL('MoonDraw.html',import.meta.url),'utf8').catch(()=>null)
       if (!html) return reply(503,{error:'Build MoonDraw first.'})
       const providers=publicProviders(await discoverProviders(env))
       const data=JSON.stringify(providers).replaceAll('<','\\u003c')
-      const save=await dialog?' data-save-dialog':''
+      const save=(await dialog?' data-save-dialog':'')+(nativePicker?' data-desktop':'')
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'})
       return res.end(html.replace('<!--local-provider-->',()=>'<script type="application/json" id="moondraw-providers"'+save+'>'+data+'</script>'))
     }
-    if (req.method!=='POST' || !['/agent','/providers','/fonts','/save'].includes(req.url)) return reply(404,{})
+    const updates=fetchVersion && (req.url==='/updates' || req.url==='/updates/daily')
+    if (req.method!=='POST' || (!updates && !['/agent','/providers','/fonts','/save'].includes(req.url))) return reply(404,{})
     const type=req.url==='/save'?'image/svg+xml':'application/json'
     if (req.headers.origin!=='http://'+host || req.headers['content-type']!==type) return reply(403,{})
+    if (updates) {
+      req.resume()
+      try {
+        // Only opt-in daily checks count as version file downloads. Never
+        // forward the launch URL, request headers or drawing content.
+        const url=req.url==='/updates/daily'?
+          'https://github.com/hazlema/moondraw/releases/latest/download/moondraw-version.json':
+          'https://api.github.com/repos/hazlema/moondraw/releases/latest'
+        const response=await fetchVersion(url,{signal:AbortSignal.timeout(8000)})
+        if (response.ok) {
+          const {tag_name,draft,prerelease}=await response.json()
+          if (!draft && !prerelease && typeof tag_name==='string' && /^v\d{1,9}\.\d{1,9}\.\d{1,9}$/.test(tag_name))
+            return reply(200,{tag_name})
+        }
+      } catch {}
+      return reply(502,{})
+    }
     if (req.url==='/fonts') {
       // Only on request. Fontconfig supplies family names, never files or paths.
       // An empty list lets the editor offer the browser's own font picker API.

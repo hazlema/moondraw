@@ -16,6 +16,7 @@ import {fileMethods} from './files.js'
 import {placeMethods} from './place.js'
 import {agentMethods} from './agent.js'
 import {settingsMethods} from './agent-settings.js'
+import {desktopUpdates} from './updates.js'
 import {bindPageFields,pageMethods,pageState} from './pages.js'
 
 export {localAgent} from './agent.js'
@@ -119,6 +120,7 @@ export class SvgEditor {
   }
   async start() {
     this.started=true
+    if (this.options.desktop) this.updates=desktopUpdates(this)
     let draft
     try {draft=JSON.parse(localStorage.getItem(this.options.recovery))} catch {}
     if (this.restorePages(draft)) return
@@ -420,6 +422,7 @@ export class SvgEditor {
       const compact=trigger.classList.contains('brand') && this.host.clientWidth<805
       // A host app decides where its drawings are saved.
       const items=menus[name].filter(item=>this.options.standalone || item?.[0]!=='save-as')
+      if (name==='Help' && this.updates) items.push(['updates',this.updates.label(),'refresh-cw'])
       return this.menu(compact?[...Object.keys(menus).filter(k=>k!=='File').map(k=>['menu-'+k,k+'…','chevron-right']),null,...items]:items,anchor)
     }
     if (key.startsWith('tool-')) return this.switchTool(key.slice(5))
@@ -538,6 +541,7 @@ export class SvgEditor {
       case 'agentMenu':this.agentMenu(anchor);break
       case 'agent-settings':this.agentSettings();break
       case 'manual':case 'connected':this.setAgentMode(key);break
+      case 'updates':this.updates?.open();break
       case 'help':case 'about':case 'guide':this.help(key);break
       default:if (/^zoom\d+$/.test(key)) this.zoom(+key.slice(4)/100/this.scale)
     }

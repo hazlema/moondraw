@@ -21,7 +21,7 @@ export const svgBlob=s=>new Blob([s],{type:'image/svg+xml;charset=utf-8'})
 // Returns the saved file's name and, where possible, how to write to it again.
 // A repeat save returns the same object it was given.
 async function saveDrawing(editor,page,data,known) {
-  if (!known?.id && typeof window.showSaveFilePicker==='function') {
+  if (!editor.options.desktop && !known?.id && typeof window.showSaveFilePicker==='function') {
     let file=known?.handle,stream
     if (file) try {
       stream=await file.createWritable()
@@ -55,7 +55,7 @@ async function saveDrawing(editor,page,data,known) {
   }
   if (editor.dead || editor.activePage!==page) return
   if (editor.options.desktopSave) {
-    const response=await fetch('/save',{method:'POST',body:data,redirect:'error',signal:editor.events.signal,
+    const response=await fetch('save',{method:'POST',body:data,redirect:'error',signal:editor.events.signal,
       headers:{'Content-Type':'image/svg+xml','X-MoonDraw-Name':encodeURIComponent(page.title),
         ...known?.id && {'X-MoonDraw-File':known.id}}})
     const result=await response.json()

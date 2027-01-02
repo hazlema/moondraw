@@ -7,6 +7,12 @@
     "build": "node build.mjs",
     "build:mooncut": "node build.mjs && node integrations/mooncut.mjs",
     "start": "node server.mjs",
+    "desktop": "node tools/desktop.mjs",
+    "desktop:build": "node tools/desktop.mjs build",
+    "release": "node tools/desktop.mjs release",
+    "test:desktop": "node --test tests/test-desktop.mjs",
+    "test:release": "node tests/test-release.mjs",
+    "usage": "node tools/usage.mjs",
     "test:mooncut": "node build.mjs && node --test tests/mooncut.integration.mjs",
     "test": "node build.mjs && node --test tests/*.test.mjs"
   },

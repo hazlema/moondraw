@@ -31,9 +31,9 @@ async function writeDrawing(selected,svg) {
 // Only advertise desktop saving when the local session can show a picker.
 // The request supplies a suggested name. Only the picker supplies a path. Each
 // picked path gets a random ID, so a repeat save can reuse it without a dialog.
-export async function desktopSave(env) {
-  if (!env.DISPLAY && !env.WAYLAND_DISPLAY) return
-  const picker=await executable('zenity',env)
+export async function desktopSave(env,nativePicker) {
+  if (!nativePicker && !env.DISPLAY && !env.WAYLAND_DISPLAY) return
+  const picker=nativePicker || await executable('zenity',env)
   if (!picker) return
   let directory=env.HOME || homedir()
   const files=new Map()
@@ -53,14 +53,16 @@ export async function desktopSave(env) {
     } catch {return reply(400,{error:'Expected an SVG drawing and a file name.'})}
     let id=req.headers['x-moondraw-file'],selected=files.get(id)
     if (!selected) try {
-      const {stdout}=await run(picker,['--file-selection','--save','--confirm-overwrite',
+      const args=nativePicker?['--save-dialog',directory,title+'.svg']:['--file-selection','--save','--confirm-overwrite',
         '--title=Save SVG · MoonDraw','--filename='+join(directory,title+'.svg'),
-        '--file-filter=SVG drawings | *.svg *.SVG'],{env,signal})
-      selected=stdout.replace(/\n$/,'')
+        '--file-filter=SVG drawings | *.svg *.SVG']
+      const {stdout}=await run(picker,args,{env,signal})
+      if (nativePicker && !stdout) return reply(200,{canceled:true})
+      selected=nativePicker?stdout:stdout.replace(/\n$/,'')
     } catch (error) {
       if (signal.aborted) return
-      if (error.code==='ENOENT' || /cannot open display/i.test(error.stderr)) return reply(200,{unavailable:true})
-      if (error.code===1) return reply(200,{canceled:true})
+      if (!nativePicker && (error.code==='ENOENT' || /cannot open display/i.test(error.stderr))) return reply(200,{unavailable:true})
+      if (!nativePicker && error.code===1) return reply(200,{canceled:true})
       return reply(500,{error:'Could not open the Save As dialog.'})
     }
     if (signal.aborted) return

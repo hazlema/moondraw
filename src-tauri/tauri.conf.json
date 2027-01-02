@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MoonDraw",
+  "identifier": "studio.moondraw.desktop",
+  "version": "0.1.0",
+  "build": {
+    "frontendDist": "ui"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "capabilities": []
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["icons/256x256.png", "icons/icon.ico", "icons/icon.icns"]
+  }
+}

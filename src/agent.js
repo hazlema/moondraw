@@ -24,7 +24,7 @@ function resumeLabel(waiting) {
 }
 
 export async function localAgent({brief,png,signal,provider,model,effort,fast}) {
-  const res=await fetch('/agent',{method:'POST',headers:{'Content-Type':'application/json'},signal,
+  const res=await fetch('agent',{method:'POST',headers:{'Content-Type':'application/json'},signal,
     body:JSON.stringify({brief,png,provider,model,effort,fast}),redirect:'error'})
   if (!res.headers.get('content-type')?.includes('application/json')) throw Error('Start the local MoonDraw server, or choose Copy & paste from Agent options.')
   const data=await res.json()
@@ -236,6 +236,13 @@ export const agentMethods={
       <textarea class="code" name="reply" aria-label="Agent reply" required placeholder="Paste the complete SVG here">${esc(draft)}</textarea>`,
       'Preview',({reply})=>{this.showReply(session,reply);return false},true)
     const file=this.$('.reply-file'), area=this.$('textarea[name=reply]'), error=this.$('dialog .error')
+    // Desktop downloads accept only blobs belonging to this editor.
+    if (this.options.desktop && session.request.png) {
+      const bytes=Uint8Array.from(atob(session.request.png.split(',')[1]),c=>c.charCodeAt(0))
+      const url=URL.createObjectURL(new Blob([bytes],{type:'image/png'}))
+      this.proofURLs=[url]
+      this.$('dialog a[download]').href=url
+    }
     // An empty dialog can simply close. The prompt is still in its field.
     this.unfinished=()=>{if (area.value.trim()) this.setAside(owner,{session,draft:area.value})}
     this.$('.load-reply').onclick=()=>file.click()
