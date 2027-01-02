@@ -4,6 +4,10 @@ import {defs,refId,references,remap,svg} from './svg.js'
 // regardless of the order in which the checkboxes were turned on.
 export const effectNames={shadow:'Drop shadow',glow:'Glow',blur:'Blur'}
 export const effectAttrs={'effect-color':'flood-color','effect-alpha':'flood-opacity','effect-x':'dx','effect-y':'dy',blur:'stdDeviation'}
+export function effectNumber(part,key) {
+  const alpha=key==='effect-alpha'
+  return Number(part.getAttribute(effectAttrs[key])??(alpha?1:0))*(alpha?100:1)
+}
 const defaults={
   shadow:{stdDeviation:6,dx:5,dy:9,'flood-color':'#101328','flood-opacity':.58},
   glow:{stdDeviation:14,dx:0,dy:0,'flood-color':'#ffb347','flood-opacity':1},
@@ -76,7 +80,10 @@ function buildFilter(editor,state,type,change,saved) {
     if (name===type) {
       if (change.enabled===false) continue
       if (change.enabled) part=makePart(type,saved)
-      else part.setAttribute(effectAttrs[change.key],change.key==='effect-alpha'?change.value/100:change.value)
+      else {
+        const value=change.adjust?change.adjust(effectNumber(part,change.key)):change.value
+        part.setAttribute(effectAttrs[change.key],change.key==='effect-alpha'?value/100:value)
+      }
     }
     if (!part) continue
     result.append(part)

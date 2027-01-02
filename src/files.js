@@ -1,5 +1,5 @@
 import {xml,esc,attrs,artBox,parseArt,nameOf,safeName} from './svg.js'
-import {tools} from './shell.js'
+import {tools,spinner} from './shell.js'
 
 export const imageData=blob=>new Promise((resolve,reject)=>{
   const reader=new FileReader()
@@ -145,11 +145,13 @@ export const fileMethods={
     this.modal('Replace this drawing?',`<p>${esc(this.title)} has unsaved changes. Save an SVG first if you want to keep this version.</p>`,'Replace',next)
   },
   documentDialog(fresh) {
+    const size=(name,label,value)=>`<div class="field">${label}
+      ${spinner(label,`<input name="${name}" aria-label="${label}" type="number" required min="1" max="50000" step="any" value="${value}">`)}</div>`
     const start=()=>{
       this.modal(fresh?'New drawing':'Document settings',`
         <label class="field">Name <input name="name" type="text" autofocus maxlength="100" value="${fresh?'Untitled':esc(this.title)}"></label>
-        <label class="field">Width (px)<input name="w" type="number" required min="1" max="50000" step="any" value="${fresh?1200:this.page.w}"></label>
-        <label class="field">Height (px)<input name="h" type="number" required min="1" max="50000" step="any" value="${fresh?900:this.page.h}"></label>
+        ${size('w','Width (px)',fresh?1200:this.page.w)}
+        ${size('h','Height (px)',fresh?900:this.page.h)}
         <p class="hint">${fresh?'Start with an empty, transparent SVG.':'Changing the canvas size keeps existing artwork in place.'}</p>`,
         fresh?'Create':'Apply',({name,w,h})=>{
           if (fresh) return this.load(null,{name,width:+w,height:+h,addPage:this.options.standalone})

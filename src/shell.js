@@ -29,6 +29,15 @@ export function button(action,glyph,title,extra='',label='',size=17) {
   const text=title.split('  ')[0]
   return `<button type="button" data-cmd="${action}" aria-label="${esc(text)}" data-tip="${esc(title)}" ${extra}>${glyph?icon(glyph,size):''}${label?'<span>'+esc(label)+'</span>':''}</button>`
 }
+// Keep the number input as the single tab stop. Pointer users get the same
+// two directions next to the unit without having to focus the field first.
+export function spinner(title,content,kind='number') {
+  const name=esc(title.length===1?title:title[0].toLowerCase()+title.slice(1))
+  return `<div class="${kind} spinner"><label>${content}</label><div class="spin-arrows">
+    <button type="button" tabindex="-1" data-step="1" aria-label="Increase ${name}">${icon('chevron-up',12)}</button>
+    <button type="button" tabindex="-1" data-step="-1" aria-label="Decrease ${name}">${icon('chevron-down',12)}</button>
+  </div></div>`
+}
 const nodeHint='Drag a box to select nodes. Shift adds to the selection.'
 export const tools={
   select:['select','Move','V','Drag to move. Shift-click to add, double-click to go inside.'],
@@ -87,8 +96,8 @@ export function shell(standalone) {
       <button class="brand" data-cmd="menu-File" aria-label="MoonDraw file menu">${logo}<strong>MoonDraw</strong></button>
       <nav>${Object.keys(menus).map(key=>`<button data-cmd="menu-${key}">${key}</button>`).join('')}</nav>
       ${standalone?`<div class="pages">
-        <div class="page-tabs" role="tablist" aria-label="Pages"></div>
         ${button('add-page','plus','Add page','class="page-add"','',17)}
+        <div class="page-tabs" role="tablist" aria-label="Pages"></div>
         ${button('pageMenu','chevron-down','Pages','class="page-menu" aria-haspopup="true"','',15)}
       </div>`:''}
       <div class="right">

@@ -15,6 +15,8 @@ Try making a striped planet.
 3. Press **Esc** to finish. Move the planet as a unit. Expand it in **Layers** to move a stripe or reshape the outline independently.
 4. Try **Object → Release mask**, then undo. Save with **Ctrl+S** and reopen the SVG. The parts are still editable.
 
+Use the small arrows beside a number to adjust it one step at a time. You can also focus the field and press **↑** or **↓**, or type an exact value and press **Enter**.
+
 ### Text
 
 Press **T** and click to type a label, or drag a box to wrap a paragraph. **Enter** starts a new line. Click **Done**, press **Ctrl+Enter** or **Cmd+Enter**, or click outside the box to finish. **Esc** cancels the edit. The finished edit takes one undo step.
@@ -73,7 +75,7 @@ The standalone editor remembers up to 512 solid colors in this browser across pa
 
 In **Effects**, check any combination of **Drop shadow**, **Glow** and **Blur**. Click an enabled effect’s name to edit its settings below the list. Uncheck it to compare the drawing with and without that effect. Checking it again restores its settings, even after saving and reopening the SVG.
 
-Shift-click objects or groups to edit them together. A dash in a checkbox means only some layers use that effect. Click it to enable the effect on the remaining layers. A dash in a number field or a split color swatch means the settings vary. Changing one setting leaves the others intact.
+Shift-click objects or groups to edit them together. A dash in a checkbox means only some layers use that effect. Click it to enable the effect on the remaining layers. A dash in a number field or a split color swatch means the settings vary. The arrows adjust each layer from its own starting value. Type a number to give them all the same value.
 
 MoonDraw applies the checked effects in list order, after any imported SVG filter. **Clear all** removes the selected layers’ filters and remembered settings. **Ctrl+Z** undoes each change across the selection in one step.
 

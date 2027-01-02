@@ -1,5 +1,5 @@
 import {clamp,defs,inherited,references,round,svg} from './svg.js'
-import {button,icon} from './shell.js'
+import {button,icon,spinner} from './shell.js'
 import {byte,hex,colorParts} from './colors.js'
 
 const isGradient=el=>['linearGradient','radialGradient'].includes(el?.localName)
@@ -90,7 +90,7 @@ function applyGradient(editor,targets,original,direction,nodes) {
   })
 }
 
-const measure=(name,title)=>`<label class="number"><input aria-label="${title}" name="${name}" type="number" min="0" max="100" step="any" required><em>%</em></label>`
+const measure=(name,title)=>spinner(title,`<input aria-label="${title}" name="${name}" type="number" min="0" max="100" step="any" required><em>%</em>`)
 
 export function gradientEditor(editor,targets,value,original) {
   const nodes=original?.nodes.map(n=>({...n})) || []

@@ -1,5 +1,5 @@
 import {clamp,esc,round} from './svg.js'
-import {icon} from './shell.js'
+import {icon,spinner} from './shell.js'
 import {fixedText,textValue,typeStyle} from './text-layout.js'
 
 const namedFonts=new Map([
@@ -9,8 +9,8 @@ const namedFonts=new Map([
 const familyName=value=>namedFonts.get(value) || value.match(/^["']([^"']+)["']/)?.[1] || value.split(',')[0].trim()
 const tool=(key,glyph,label,caption='')=>
   `<button type="button" data-type="${key}" data-tip="${label}" aria-label="${label}">${icon(glyph,16)}${caption?'<span>'+caption+'</span>':''}</button>`
-const field=(key,glyph,title,unit,min,max,step)=>`<label class="measure" data-tip="${title}">
-  ${glyph?icon(glyph,15):''}<input type="number" aria-label="${title}" data-type-field="${key}" min="${min}" max="${max}" step="${step}"><span>${unit}</span></label>`
+const field=(key,glyph,title,unit,min,max,step)=>spinner(title,
+  `${glyph?icon(glyph,15):''}<input type="number" aria-label="${title}" data-tip="${title}" data-type-field="${key}" min="${min}" max="${max}" step="${step}"><span>${unit}</span>`,'measure')
 const styles=`<div class="type-style">${tool('font-weight','bold','Bold')}${tool('font-style','italic','Italic')}${tool('text-decoration','underline','Underline')}</div>`
 const align=`<div class="type-align">${tool('start','text-align-start','Align text left')}${tool('middle','text-align-center','Center text')}${tool('end','text-align-end','Align text right')}</div>`
 const spacing=`<div class="type-spacing">${field('letter-spacing','letter-spacing','Letter spacing','px',-100,500,.5)}
@@ -22,7 +22,10 @@ function updateControls(editor,wrap) {
   if (family) family.textContent=familyName(s['font-family'])
   for (const input of wrap.querySelectorAll('[data-type-field]')) {
     const key=input.dataset.typeField
-    if (key==='data-md-leading') input.disabled=!!el && fixedText(el)
+    if (key==='data-md-leading') {
+      input.disabled=!!el && fixedText(el)
+      for (const arrow of input.closest('.spinner').querySelectorAll('button')) arrow.disabled=input.disabled
+    }
     input.value=round(key==='data-md-leading'?s[key]*100:s[key],2)
   }
   const active={

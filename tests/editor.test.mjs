@@ -381,6 +381,148 @@ async function setOption(p,k,v) {
   await option(p,k).press('Enter')
 }
 
+const nudge=(p,name,up=true)=>p.getByRole('button',{name:(up?'Increase ':'Decrease ')+name,exact:true}).click()
+
+test('text spinners preserve the insertion point and keep changes in the text draft',t=>editor(t,async({p,blank,cmd,xy,run,key,data})=>{
+  await blank()
+  const original=await data()
+  await cmd('tool-text')
+  await p.mouse.click(...await xy(150,100))
+  await p.keyboard.type('Moon')
+  await key('ArrowLeft')
+  await nudge(p,'font size')
+  await nudge(p,'letter spacing',false)
+  await nudge(p,'line height')
+  assert.deepEqual(await run(()=>[studio.root.activeElement===studio.typing.input,studio.typing.input.selectionStart,studio.undoStack.length]),[true,3,0])
+  assert.deepEqual(await run(()=>['font-size','letter-spacing','data-md-leading'].map(k=>studio.selected()[0].getAttribute(k))),['43','-0.5','1.25'])
+  await key('Control+Enter')
+  await key('Control+z')
+  assert.equal(await data(),original)
+}))
+
+test('gradient, grid and document spinners keep their popup open and respect Apply or Cancel',t=>editor(t,async({p,cmd,load,pick,data,key,run})=>{
+  await load(shapes)
+  await pick('base')
+  const before=await data()
+  await cmd('paint-fill')
+  await fillTab(p,'Gradient').click()
+  await nudge(p,'node position')
+  await nudge(p,'node opacity',false)
+  assert.equal(await p.locator('.gradient-node[aria-pressed=true]').getAttribute('aria-label'),'Gradient node 1 at 1%')
+  assert.equal(await p.locator('.gradient-fields [name=alpha]').inputValue(),'99')
+  await key('Escape')
+  assert.equal(await data(),before)
+  await cmd('gridMenu')
+  const div=await run(()=>studio.grid.div)
+  await nudge(p,'divisions')
+  assert.equal(await run(()=>studio.grid.div),div+1)
+  await p.locator('[data-setting="grid.div"]').press('ArrowDown')
+  await key('ArrowDown')
+  assert.equal(await run(()=>studio.grid.div),div-1)
+  await key('Escape')
+  await run(()=>studio.run('document'))
+  await nudge(p,'width (px)')
+  assert.equal(await p.locator('dialog [name=w]').inputValue(),'721')
+  assert.equal(await data(),before)
+  await p.locator('dialog [type=submit]').click()
+  assert.equal(await run(()=>studio.page.w),721)
+}))
+
+test('shape and pencil spinners take one step per click and still accept precise values',t=>editor(t,async({p,run,load,pick,key,data,cmd})=>{
+  await load(art('<rect id="box" x="64" y="64" width="64" height="64" rx="15"/>'))
+  await pick('box')
+  const original=await data()
+  await nudge(p,'corner radius')
+  assert.equal(await run(()=>studio.find('box').rx.baseVal.value),16)
+  await key('Control+z')
+  assert.equal(await data(),original)
+  await setOption(p,'radius',7.25)
+  await nudge(p,'corner radius',false)
+  assert.equal(await option(p,'radius').inputValue(),'6.25')
+  await cmd('tool-pencil')
+  await nudge(p,'smoothing')
+  assert.equal(await run(()=>studio.smooth),1.9)
+  await nudge(p,'smoothing',false)
+  assert.equal(await option(p,'smooth').inputValue(),'1.8')
+  await setOption(p,'smooth',.1)
+  await nudge(p,'smoothing',false)
+  assert.equal(await run(()=>studio.smooth),.1)
+}))
+
+test('spinner arrows stay reachable on small screens without clipping the stroke color',t=>editor(t,async({p,run,load,pick,cmd})=>{
+  await load(art('<line id="edge" x1="60" y1="135" x2="160" y2="10" stroke="#ed6251" stroke-width="123.5"/>'))
+  await pick('edge')
+  for (const width of [1440,1024,820]) {
+    await p.setViewportSize({width,height:710})
+    for (const k of ['stroke','stroke-width']) {
+      const visible=await p.locator('[data-field="'+k+'"]').evaluate(input=>input.scrollWidth<=input.clientWidth)
+      assert.ok(visible,k+' at '+width)
+    }
+  }
+  for (const width of [375,320]) {
+    await p.setViewportSize({width,height:710})
+    for (const tool of ['line','pencil','star']) {
+      await cmd('tool-'+tool)
+      if (tool==='line') await pick('edge')
+      assert.ok(await run(()=>{
+        const arrows=studio.$('.tool-options').querySelectorAll('.spin-arrows button')
+        return arrows.length && [...arrows].every(button=>{
+          const b=button.getBoundingClientRect()
+          return studio.root.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===button
+        })
+      }),tool+' at '+width)
+    }
+  }
+}))
+
+test('stroke, opacity and transform spinners update the artwork across inspector refreshes',t=>editor(t,async({p,run,load,pick,key,cmd})=>{
+  await load(art('<rect id="box" x="64" y="64" width="64" height="64" stroke="#235" stroke-width="1"/>'))
+  await pick('box')
+  await nudge(p,'stroke width')
+  await nudge(p,'stroke width')
+  assert.equal(await run(()=>studio.find('box').getAttribute('stroke-width')),'2')
+  await key('Control+z')
+  assert.equal(await p.locator('[data-field=stroke-width]').inputValue(),'1.5')
+  await nudge(p,'opacity',false)
+  assert.equal(await p.locator('[data-field=opacity]').inputValue(),'99')
+  assert.equal(await run(()=>studio.find('box').getAttribute('opacity')),'0.99')
+  await cmd('tab-transform')
+  await run(()=>studio.ratio=false)
+  const width=p.locator('[data-field=w]')
+  await width.press('ArrowUp')
+  await key('ArrowUp')
+  assert.equal(await width.inputValue(),'66')
+  await key('Enter')
+  for (const [key,name,up] of [['x','X',true],['y','Y',false],['w','width',false],['h','height',true]]) {
+    const input=p.locator('[data-field="'+key+'"]'),start=Number(await input.inputValue())
+    await nudge(p,name,up)
+    assert.equal(Number(await input.inputValue()),start+(up?1:-1))
+  }
+  await nudge(p,'rotation')
+  assert.equal(await p.locator('[data-field=angle]').inputValue(),'1')
+}))
+
+test('effect spinners keep decimal precision, respect bounds and apply one undoable change',t=>editor(t,async({p,run,load,pick,cmd,key,data})=>{
+  await load(shapes)
+  await pick('base','top')
+  await cmd('tab-effects')
+  await effectBox(p,'Glow').check()
+  const before=await data()
+  await nudge(p,'radius')
+  assert.equal(await effectField(p,'blur').inputValue(),'14.1')
+  assert.deepEqual(await run(()=>studio.selected().map(el=>studio.find(el.getAttribute('filter').slice(5,-1)).firstElementChild.getAttribute('stdDeviation'))),['14.1','14.1'])
+  await key('Control+z')
+  assert.equal(await data(),before)
+  await nudge(p,'effect opacity')
+  assert.equal(await data(),before)
+  await effectField(p,'blur').fill('3.25')
+  await nudge(p,'radius',false)
+  assert.equal(await effectField(p,'blur').inputValue(),'3.15')
+  await effectField(p,'effect-alpha').focus()
+  await cmd('undo')
+  assert.equal(await data(),before)
+}))
+
 test('star and polygon settings edit the selected construction and survive transforms, undo and SVG reload',t=>editor(t,async({p,run,key,pick,blank,draw,xy,drag,load,data})=>{
   await blank()
   await key('s')
@@ -2424,6 +2566,13 @@ test('Effects applies and adjusts a shadow on four separate cloud groups in one 
   assert.equal(await effectField(p,'effect-x').inputValue(),'-8')
   assert.equal(await effectField(p,'effect-alpha').inputValue(),'100')
   const mixed=await data()
+  await nudge(p,'radius')
+  assert.deepEqual(await run(()=>studio.selected().map(el=>{
+    const shadow=studio.find(el.getAttribute('filter').slice(5,-1)).firstElementChild
+    return shadow.getAttribute('stdDeviation')
+  })),['9.1','2.1','2.1','2.1'])
+  await key('Control+z')
+  assert.equal(await data(),mixed)
   await setEffectField(p,'effect-alpha',0)
   assert.deepEqual(await run(()=>studio.selected().map(el=>{
     const shadow=studio.find(el.getAttribute('filter').slice(5,-1)).firstElementChild
@@ -3252,8 +3401,14 @@ test('closing a page cancels only its own job and ignores a late result',t=>edit
 }))
 
 test('crowded page strips keep the active tab reachable on resize and protect unsent prompts',t=>editor(t,async({p,run,cmd})=>{
+  const add=p.locator('.page-add')
+  const nav=await p.locator('header nav').boundingBox(),plus=await add.boundingBox()
+  const tab=await p.locator('.page-item').boundingBox(),menu=await p.locator('.page-menu').boundingBox()
+  assert.ok(plus.x>=nav.x+nav.width && plus.x-nav.x-nav.width<30)
+  assert.ok(plus.x+plus.width<=tab.x && tab.x+tab.width<=menu.x)
   await p.locator('.ask input').fill('Keep this on the first page')
   await run(()=>{for (let i=0;i<12;i++) studio.addPage()})
+  assert.equal((await add.boundingBox()).x,plus.x)
   const active=p.locator('.page-tab[aria-selected=true]')
   for (const width of [1440,1100,820,640,390,320]) {
     await p.setViewportSize({width,height:720})

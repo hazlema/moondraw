@@ -1,5 +1,5 @@
 import {esc,round,clamp,refId,localMatrix,corners,pointsBox,nameOf,hidden,list,frameType,frameBase,insideFrame,isShape} from './svg.js'
-import {button,icon,tools,alignments} from './shell.js'
+import {button,icon,tools,alignments,spinner} from './shell.js'
 import {normColor,plainColor} from './colors.js'
 import {swatchNavigation} from './swatches.js'
 import {renderTypeControls} from './type-controls.js'
@@ -8,9 +8,11 @@ import {operations,bounds} from './paths.js'
 import {readShape,reshape} from './shapes.js'
 import {gridBasis,snapPresets,presetName,applyPreset} from './grid.js'
 import {readGradient,gradientCSS,gradientEditor} from './gradient.js'
-import {effectNames,effectAttrs,readEffects,changeEffect,hasSavedEffects} from './effects.js'
+import {effectNames,effectAttrs,effectNumber,readEffects,changeEffect,hasSavedEffects} from './effects.js'
 
-export const numeral=(key,label,value,unit='',step=1,min=-1e6,max=1e6,title=label||key)=>`<label class="number"><span>${esc(label)}</span><input aria-label="${esc(title)}" type="number" min="${min}" max="${max}" step="${step}" data-field="${key}" ${value===null?'placeholder="—" aria-description="Mixed values" data-tip="Mixed values"':`value="${round(value,2)}"`}><em>${esc(unit)}</em></label>`
+const numeral=(key,title,value,{label='',unit='px',step=1,min=-1e6,max=1e6}={})=>spinner(title,
+  `<span>${esc(label)}</span><input aria-label="${esc(title)}" type="number" min="${min}" max="${max}" step="${step}" data-field="${key}" value="${round(value,2)}"><em>${esc(unit)}</em>`)
+const percentage={unit:'%',min:0,max:100}
 export const optionList=(items,value)=>Object.entries(items).map(([key,label])=>`<option value="${esc(key)}" ${key===value?'selected':''}>${esc(label)}</option>`).join('')
 const colorOf=value=> {
   const color=normColor(value)
@@ -19,21 +21,25 @@ const colorOf=value=> {
 const commonValue=values=>values.every(v=>v===values[0])?values[0]:null
 const none='linear-gradient(135deg, white 45%,#ea4562 46% 54%,white 55%)'
 const check=(key,label,val)=>`<label class="check"><input type="checkbox" data-setting="${key}" ${val?'checked':''}>${esc(label)}</label>`
-const settingsField=(key,label,value,min,max,step=1,type='number')=>`<label class="field">${label}<input type="${type}" data-setting="${key}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`
+const settingsField=(key,label,value,min,max,step=1)=>`<div class="field">${label}
+  ${spinner(label,`<input type="number" aria-label="${label}" data-setting="${key}" min="${min}" max="${max}" step="${step}" value="${value}">`)}</div>`
 const settingSelect=(key,label,choices,value)=>`<label class="field">${label}<select data-setting="${key}">${optionList(choices,value)}</select></label>`
 const countField=(key,label)=>`<div class="shape-count"><span>${label}</span><div class="stepper">
   ${button('shape-less','minus','Decrease '+label.toLowerCase(),'','',14)}
   <input type="number" aria-label="${label}" data-field="${key}" min="3" max="32" step="1">
   ${button('shape-more','plus','Increase '+label.toLowerCase(),'','',14)}</div></div>`
-const dimension=(key,label,min=0,max=1e7,unit='px',slider='')=>`<div class="dimension"><span data-compact="${({rx:'Rx',ry:'Ry',inner:'Inner',radius:'Radius'})[key]||label}">${label}</span>${slider}
-  <label class="measure"><input type="number" aria-label="${label}" data-field="${key}" min="${min}" max="${max}" step="1"><span>${unit}</span></label></div>`
+const compactLabels={rx:'Rx',ry:'Ry',inner:'Inner',radius:'Radius',length:'L','line-angle':'∠'}
+const dimension=(key,label,{min=0,max=1e7,unit='px',step=1,slider=''}={})=>`<div class="dimension"><span data-compact="${compactLabels[key]||label}">${label}</span>${slider}
+  ${spinner(label,`<input type="number" aria-label="${label}" data-field="${key}" min="${min}" max="${max}" step="${step}"><span>${unit}</span>`,'measure')}</div>`
+const smoothing=dimension('smooth','Smoothing',{min:.1,max:12,unit:'',step:.1})
 const shapeControls={
-  star:countField('tips','Points')+dimension('inner','Inner radius',1,99,'%','<input type="range" data-field="inner-slider" aria-label="Adjust inner radius" min="1" max="99">'),
+  star:countField('tips','Points')+dimension('inner','Inner radius',{min:1,max:99,unit:'%',
+    slider:'<input type="range" data-field="inner-slider" aria-label="Adjust inner radius" min="1" max="99">'}),
   polygon:countField('sides','Sides'),
-  rect:dimension('radius','Corner radius',0),
+  rect:dimension('radius','Corner radius'),
   ellipse:dimension('rx','Radius X')+dimension('ry','Radius Y'),
   circle:dimension('r','Radius'),
-  line:dimension('length','Length')+dimension('line-angle','Angle',-360,360,'°')
+  line:dimension('length','Length')+dimension('line-angle','Angle',{min:-360,max:360,unit:'°'})
 }
 const effectSwatch=colors=>colors.length>1?`linear-gradient(135deg,${colors[0]} 50%,${colors[1]} 50%)`:colors[0]||''
 
@@ -86,18 +92,17 @@ function renderEffectFields(fields,current) {
   if (fields.dataset.type!==type) {
     fields.dataset.type=type
     fields.setAttribute('aria-label',current?current.name+' settings':'')
-    let html=current?`<div class="prop"><span>Radius</span>${numeral('blur','',0,'px',.1,.1,160,'Radius')}</div>`:''
+    let html=current?`<div class="prop"><span>Radius</span>${numeral('blur','Radius',0,{step:.1,min:.1,max:160})}</div>`:''
     if (current && type!=='blur') html+=`<div class="prop"><span>Color</span>
       <label class="effect-color"><i><input type="color" aria-label="Effect color" data-field="effect-color"></i><span></span></label>
-      ${numeral('effect-alpha','',0,'%',1,0,100,'Effect opacity')}</div>`
-    if (type==='shadow') html+=`<div class="prop"><span>Offset</span>${numeral('effect-x','X',0,'px')}${numeral('effect-y','Y',0,'px')}</div>`
+      ${numeral('effect-alpha','Effect opacity',0,percentage)}</div>`
+    if (type==='shadow') html+=`<div class="prop"><span>Offset</span>${numeral('effect-x','X offset',0,{label:'X'})}${numeral('effect-y','Y offset',0,{label:'Y'})}</div>`
     fields.innerHTML=html
   }
   if (!current) return
   const {parts,colors}=current
   for (const input of fields.querySelectorAll('input[type=number]')) {
-    const key=input.dataset.field,alpha=key==='effect-alpha'
-    const value=commonValue(parts.map(el=>Number(el.getAttribute(effectAttrs[key])??(alpha?1:0))*(alpha?100:1)))
+    const value=commonValue(parts.map(el=>effectNumber(el,input.dataset.field)))
     input.value=value===null?'':round(value,2)
     input.placeholder=value===null?'—':''
     input.ariaDescription=value===null?'Mixed values':null
@@ -223,12 +228,12 @@ export const panelMethods={
     }
     delete wrap.dataset.shape
     if (kind==='text') return renderTypeControls(this,wrap)
-    const field=(key,name,value,min,max)=>`<label>${name}<input type="number" data-field="${key}" value="${value}" min="${min}" max="${max}"></label>`
     const content=({
-      pencil:field('smooth','Smoothing',this.smooth,.1,12),
+      pencil:smoothing,
       node:button('corner-node',null,'Make corner','','Corner')+button('smooth-node',null,'Smooth node','','Smooth')+button('delete-node','trash-2','Delete node')
     })[this.tool] || ''
     wrap.innerHTML=content?content+'<i class="sep"></i>':''
+    if (this.tool==='pencil') wrap.querySelector('input').value=this.smooth
   },
   changeShape(input,preview=false) {
     const key=input.type==='range'?'inner':input.dataset.field
@@ -362,9 +367,9 @@ export const panelMethods={
       }
       if (!wrap.querySelector('.paint-fields')) wrap.innerHTML='<div class="paint-fields"></div>'
       wrap.firstElementChild.innerHTML=`<div class="prop"><span>Fill</span>${chip('fill')}${button('swap','arrow-down-up','Swap fill and stroke  X','class="plain"','',15)}</div>
-        <div class="prop"><span>Stroke</span>${chip('stroke')}${numeral('stroke-width','',parseFloat(current['stroke-width']),'px',.5,0,500)}</div>
+        <div class="prop"><span>Stroke</span>${chip('stroke')}${numeral('stroke-width','Stroke width',parseFloat(current['stroke-width']),{step:.5,min:0,max:500})}</div>
         <div class="prop"><span>Opacity</span><input type="range" data-field="opacity" aria-label="Opacity" min="0" max="100" value="${round(current.opacity*100)}">
-          ${numeral('alpha','',current.opacity*100,'%',1,0,100)}</div>`
+          ${numeral('alpha','Opacity',current.opacity*100,percentage)}</div>`
       this.renderSwatches(wrap,this.paintTarget,current[this.paintTarget],true)
     } else if (this.property==='transform') {
       const b=this.box()
@@ -372,7 +377,9 @@ export const panelMethods={
         wrap.innerHTML=`<p class="hint">Canvas size</p><div class="line">${round(this.page.w)} × ${round(this.page.h)} px ${button('document','settings-2','Document settings')}</div><p class="hint">Select artwork to position, scale or rotate it.</p>`
         return
       }
-      wrap.innerHTML=`<div class="fields">${['x','y','w','h'].map(k=>numeral(k,k.toUpperCase(),b[k],'px')).join('')}${numeral('angle','↻',this.angle(),'°')}
+      wrap.innerHTML=`<div class="fields">${numeral('x','X',b.x,{label:'X'})}${numeral('y','Y',b.y,{label:'Y'})}
+      ${numeral('w','Width',b.w,{label:'W',min:.01,step:'any'})}${numeral('h','Height',b.h,{label:'H',min:.01,step:'any'})}
+      ${numeral('angle','Rotation',this.angle(),{label:'↻',unit:'°'})}
       <div>${button('ratio',this.ratio?'link':'unlink','Lock proportions',`aria-pressed="${this.ratio}"`)}${button('flip-x','flip-horizontal-2','Flip horizontally')}${button('flip-y','flip-vertical-2','Flip vertically')}</div></div>
       <div class="subhead">Align to ${this.selection.length===1?'page':'selection'}</div>
       <div class="line">${alignments.map(([key,name,glyph])=>button('align-'+key,'align-'+glyph,name)).join('')}</div>`
@@ -415,6 +422,39 @@ export const panelMethods={
     footer.querySelector('span').textContent=imported?'Imported filter':nodes.length>1?nodes.length+' layers selected':''
     footer.querySelector('button').hidden=!imported && !rows.some(row=>row.count) && !nodes.some(hasSavedEffects)
   },
+  stepNumber(input,direction,keyboard=false) {
+    if (input.disabled) return
+    // Committing a field can rebuild the inspector or the grid popup.
+    const active=this.root.activeElement
+    const attr=input.dataset.setting?'data-setting':'data-field'
+    const current=()=>input.isConnected?input:this.$(`input[${attr}="${input.getAttribute(attr)}"]`)
+    if (active!==input && active?.matches('input[data-field],.spinner input')) {
+      active.blur()
+      input=current()
+      if (!input) return
+    }
+    // Nudge relative to the entered value, preserving fractional positions.
+    const delta=direction*(Number(input.step)||1)
+    const adjust=value=>clamp(round(value+delta,6),+input.min,+input.max)
+    if (!input.value && input.closest('.effect-settings')) {
+      // A dash represents several values. Nudge each from its own starting point.
+      return changeEffect(this,this.effectType,{key:input.dataset.field,adjust})
+    }
+    const next=adjust(Number(input.value))
+    if (input.valueAsNumber===next) return
+    input.value=next
+    input.dispatchEvent(new Event('input',{bubbles:true}))
+    // Blurring a hand-typed number already emits change. Commit only once.
+    let changed=false
+    const mark=()=>{changed=true}
+    if (active===input) {
+      input.addEventListener('change',mark)
+      input.blur()
+      input.removeEventListener('change',mark)
+    }
+    if (!changed) input.dispatchEvent(new Event('change',{bubbles:true}))
+    if (keyboard) current()?.focus({preventScroll:true})
+  },
   applyField(input) {
     if (input.closest('.tool-options[data-shape]')) return this.changeShape(input)
     const k=input.dataset.field
@@ -433,7 +473,7 @@ export const panelMethods={
     } else if (k==='stroke-width') this.setStyle(k,v)
     else if (k==='alpha' || k==='opacity') this.setStyle('opacity',v/100)
     else if (this.effectType && Object.hasOwn(effectAttrs,k)) changeEffect(this,this.effectType,{key:k,value:v})
-    else if (k==='smooth') this.smooth=v
+    else if (k==='smooth') input.value=this.smooth=v
   },
   paintPopup(k,anchor) {
     this.paintTarget=k

@@ -231,9 +231,16 @@ export class SvgEditor {
   hideTip() {clearTimeout(this.tipTimer);this.$('.tip').hidden=true}
   bind() {
     const app=this.app
-    app.addEventListener('keydown',e=>this.key(e))
+    app.addEventListener('keydown',e=>{
+      if (e.target.matches('.spinner input') && ['ArrowUp','ArrowDown'].includes(e.key)) {
+        e.preventDefault()
+        this.stepNumber(e.target,e.key==='ArrowUp'?1:-1,true)
+      } else this.key(e)
+    })
     app.addEventListener('pointerdown',e=>{
       this.hideTip()
+      // Keep the caret and any pending number intact until the arrow click.
+      if (e.target.closest('.spin-arrows')) e.preventDefault()
       if (e.target.closest('[data-layer]')?.dataset.layer!==this.rowClick?.id) this.rowClick=null
       if (!e.target.closest('.popup') && !this.anchor?.contains(e.target)) this.closePopup()
     })
@@ -255,6 +262,8 @@ export class SvgEditor {
     })
     app.addEventListener('pointerout',()=>this.hideTip())
     app.addEventListener('click',e=>{
+      const arrow=e.target.closest('.spin-arrows button')
+      if (arrow) return this.stepNumber(arrow.closest('.spinner').querySelector('input'),+arrow.dataset.step)
       const btn=e.target.closest('[data-cmd]')
       const row=e.target.closest('[data-layer]')
       if (this.typing && (row || e.target.closest('[data-time],.ask'))) this.finishText()
