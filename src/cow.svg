@@ -1,0 +1,209 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 960">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b3f8f"/>
+      <stop offset="0.55" stop-color="#6a62b8"/>
+      <stop offset="1" stop-color="#b48fd0"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.5" stop-color="#fff3b8" stop-opacity="0.65"/>
+      <stop offset="1" stop-color="#fff3b8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="moon" cx="0.4" cy="0.3" r="0.75">
+      <stop offset="0" stop-color="#fffbe0"/>
+      <stop offset="0.65" stop-color="#ffe999"/>
+      <stop offset="1" stop-color="#f8cd6c"/>
+    </radialGradient>
+    <linearGradient id="bell" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe98a"/>
+      <stop offset="1" stop-color="#f2a93b"/>
+    </linearGradient>
+    <linearGradient id="eyes" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f1a2e"/>
+      <stop offset="0.6" stop-color="#33264a"/>
+      <stop offset="1" stop-color="#8a5a86"/>
+    </linearGradient>
+    <clipPath id="body">
+      <path d="M390 330C390 235 480 205 580 210C690 212 765 250 768 335C770 425 690 465 575 465C465 465 390 425 390 330Z"/>
+    </clipPath>
+    <clipPath id="face">
+      <path d="M-95 -20C-95 -90 -50 -115 0 -115C50 -115 95 -90 95 -20C100 10 105 40 95 65C80 105 40 115 0 115C-40 115 -80 105 -95 65C-105 40 -100 10 -95 -20Z"/>
+    </clipPath>
+  </defs>
+  <g transform="translate(180 16)">
+    <g aria-label="Night sky" data-part="sky">
+      <rect x="-180" y="-16" width="1560" height="960" fill="url(#sky)"/>
+    </g>
+    <g aria-label="Stars" data-part="stars" fill="#fff6cf">
+      <path transform="translate(110 110) scale(1.2)" d="M0 -20Q3 -3 20 0Q3 3 0 20Q-3 3 -20 0Q-3 -3 0 -20Z"/>
+      <path transform="translate(395 90) scale(0.9)" d="M0 -20Q3 -3 20 0Q3 3 0 20Q-3 3 -20 0Q-3 -3 0 -20Z"/>
+      <path transform="translate(1085 130) scale(1.5)" d="M0 -20Q3 -3 20 0Q3 3 0 20Q-3 3 -20 0Q-3 -3 0 -20Z"/>
+      <path transform="translate(1060 430) scale(1.1)" d="M0 -20Q3 -3 20 0Q3 3 0 20Q-3 3 -20 0Q-3 -3 0 -20Z"/>
+      <path transform="translate(925 590) scale(0.9)" d="M0 -20Q3 -3 20 0Q3 3 0 20Q-3 3 -20 0Q-3 -3 0 -20Z"/>
+      <path transform="translate(95 400) scale(1)" d="M0 -20Q3 -3 20 0Q3 3 0 20Q-3 3 -20 0Q-3 -3 0 -20Z"/>
+      <circle cx="225" cy="70" r="4"/>
+      <circle cx="540" cy="60" r="5"/>
+      <circle cx="60" cy="245" r="4"/>
+      <circle cx="170" cy="310" r="5"/>
+      <circle cx="975" cy="65" r="4"/>
+      <circle cx="1145" cy="285" r="5"/>
+      <circle cx="1130" cy="560" r="4"/>
+      <circle cx="985" cy="510" r="4"/>
+      <circle cx="850" cy="650" r="4"/>
+      <circle cx="55" cy="560" r="5"/>
+      <circle cx="345" cy="690" r="4"/>
+      <circle cx="1040" cy="650" r="5"/>
+      <path transform="translate(-80 285) scale(1.1)" d="M0 -20Q3 -3 20 0Q3 3 0 20Q-3 3 -20 0Q-3 -3 0 -20Z"/>
+      <path transform="translate(1260 545)" d="M0 -20Q3 -3 20 0Q3 3 0 20Q-3 3 -20 0Q-3 -3 0 -20Z"/>
+      <circle cx="-65" cy="75" r="4"/>
+      <circle cx="-110" cy="495" r="5"/>
+      <circle cx="-50" cy="675" r="4"/>
+      <circle cx="1230" cy="365" r="4"/>
+      <circle cx="1300" cy="205" r="5"/>
+      <circle cx="1285" cy="715" r="5"/>
+    </g>
+    <g aria-label="Smiling moon" data-part="moon" transform="translate(0 10)">
+      <circle cx="600" cy="715" r="265" fill="url(#halo)"/>
+      <circle cx="600" cy="715" r="170" fill="url(#moon)" stroke="#d99b45" stroke-width="6"/>
+      <g aria-label="Moon craters" data-part="moon-craters" fill="#f3c566" opacity="0.65">
+        <ellipse cx="500" cy="650" rx="27" ry="22"/>
+        <ellipse cx="700" cy="635" rx="19" ry="16"/>
+        <ellipse cx="716" cy="792" rx="25" ry="21"/>
+        <ellipse cx="520" cy="815" rx="19" ry="15"/>
+        <ellipse cx="613" cy="845" rx="14" ry="10"/>
+        <ellipse cx="586" cy="590" rx="15" ry="10"/>
+      </g>
+      <g aria-label="Moon face" data-part="moon-face">
+        <path d="M522 715Q542 688 562 715M638 715Q658 688 678 715" fill="none" stroke="#7a4b3a" stroke-width="8" stroke-linecap="round"/>
+        <path d="M574 736Q600 768 626 736" fill="none" stroke="#7a4b3a" stroke-width="8" stroke-linecap="round"/>
+        <ellipse cx="518" cy="746" rx="22" ry="13" fill="#ff9d8f" opacity="0.7"/>
+        <ellipse cx="682" cy="746" rx="22" ry="13" fill="#ff9d8f" opacity="0.7"/>
+      </g>
+    </g>
+    <g aria-label="Left cloud" data-part="cloud-left" transform="translate(-74 -10) scale(1.65 1)">
+      <path d="M45 850C15 850 12 805 50 800C52 755 115 740 138 775C165 735 235 750 236 795C280 785 305 850 260 850Z" fill="#f1e6fb"/>
+      <path d="M45 850C22 850 16 824 32 810C70 838 220 838 276 815C284 832 278 850 260 850Z" fill="#d5c2ec"/>
+    </g>
+    <g aria-label="Right cloud" data-part="cloud-right" transform="translate(-634 2) scale(1.65 1)">
+      <path d="M905 835C872 835 872 790 910 787C915 740 980 730 1003 765C1035 720 1108 740 1108 787C1160 780 1175 835 1135 835Z" fill="#f1e6fb"/>
+      <path d="M905 835C882 835 876 812 890 798C940 824 1090 824 1152 802C1160 820 1152 835 1135 835Z" fill="#d5c2ec"/>
+    </g>
+    <g aria-label="Sparkly jump trail" data-part="jump-trail">
+      <path transform="translate(120 718) scale(0.7)" d="M0 -20Q3 -3 20 0Q3 3 0 20Q-3 3 -20 0Q-3 -3 0 -20Z" fill="#ffd3e6"/>
+      <path transform="translate(160 655) scale(0.95)" d="M0 -20Q3 -3 20 0Q3 3 0 20Q-3 3 -20 0Q-3 -3 0 -20Z" fill="#ffe98a"/>
+      <path transform="translate(213 597) scale(1.2)" d="M0 -20Q3 -3 20 0Q3 3 0 20Q-3 3 -20 0Q-3 -3 0 -20Z" fill="#ffd3e6"/>
+      <path transform="translate(278 548) scale(1.45)" d="M0 -20Q3 -3 20 0Q3 3 0 20Q-3 3 -20 0Q-3 -3 0 -20Z" fill="#ffe98a"/>
+      <circle cx="139" cy="688" r="4" fill="#fff"/>
+      <circle cx="184" cy="625" r="5" fill="#fff"/>
+      <circle cx="244" cy="570" r="5" fill="#fff"/>
+    </g>
+    <g aria-label="Holstein cow jumping over the moon" data-part="cow" transform="rotate(-12 600 330)" stroke-linecap="round" stroke-linejoin="round">
+      <g aria-label="Tail" data-part="cow-tail">
+        <path d="M404 308C340 295 308 245 326 195C332 176 322 160 304 150" fill="none" stroke="#29233a" stroke-width="25"/>
+        <path d="M404 308C340 295 308 245 326 195C332 176 322 160 304 150" fill="none" stroke="#fffdf8" stroke-width="12"/>
+        <path d="M318 158C294 180 250 168 232 130C260 135 262 120 256 97C292 98 332 124 318 158Z" fill="#3a334d" stroke="#29233a" stroke-width="7"/>
+        <path d="M276 117Q296 124 301 141" fill="none" stroke="#776d92" stroke-width="5"/>
+      </g>
+      <g aria-label="Far back leg" data-part="cow-leg-back-far" transform="translate(430 385) rotate(78)">
+        <path d="M-38 0L-34 110C-34 150 34 150 34 110L38 0" fill="#dcd5ec" stroke="#29233a" stroke-width="7"/>
+        <path d="M-34 104Q0 116 34 104L34 110C34 150 -34 150 -34 110Z" fill="#8a7390" stroke="#29233a" stroke-width="7"/>
+        <path d="M0 124L0 138" fill="none" stroke="#29233a" stroke-width="5"/>
+      </g>
+      <g aria-label="Far front leg" data-part="cow-leg-front-far" transform="translate(745 388) rotate(-76)">
+        <path d="M-38 0L-34 110C-34 150 34 150 34 110L38 0" fill="#dcd5ec" stroke="#29233a" stroke-width="7"/>
+        <path d="M-34 104Q0 116 34 104L34 110C34 150 -34 150 -34 110Z" fill="#8a7390" stroke="#29233a" stroke-width="7"/>
+        <path d="M0 124L0 138" fill="none" stroke="#29233a" stroke-width="5"/>
+      </g>
+      <g aria-label="Udder" data-part="cow-udder" fill="#ffb3c4" stroke="#29233a" stroke-width="6">
+        <rect x="519" y="476" width="17" height="27" rx="8.5"/>
+        <rect x="554" y="476" width="17" height="27" rx="8.5"/>
+        <ellipse cx="545" cy="460" rx="48" ry="31"/>
+      </g>
+      <g aria-label="Body" data-part="cow-body">
+        <path d="M390 330C390 235 480 205 580 210C690 212 765 250 768 335C770 425 690 465 575 465C465 465 390 425 390 330Z" fill="#fffdf8"/>
+        <g aria-label="Belly shading" clip-path="url(#body)">
+          <path d="M380 385C460 455 680 458 775 375L775 480L380 480Z" fill="#e6dff2"/>
+        </g>
+        <g aria-label="Black body spots" data-part="cow-spots" clip-path="url(#body)" fill="#332c45">
+          <path d="M468 190C440 255 482 318 540 305C572 297 590 318 618 300C652 278 642 232 622 190Z"/>
+          <path d="M370 288C418 280 455 312 444 352C436 388 400 396 370 390Z"/>
+          <path d="M578 388C585 350 628 362 645 352C678 350 684 394 660 414C638 438 612 426 598 424C580 420 574 405 578 388Z"/>
+          <path d="M690 200C672 240 690 272 720 274C750 276 775 260 780 230Z"/>
+        </g>
+        <path d="M390 330C390 235 480 205 580 210C690 212 765 250 768 335C770 425 690 465 575 465C465 465 390 425 390 330Z" fill="none" stroke="#29233a" stroke-width="7"/>
+      </g>
+      <g aria-label="Near back leg" data-part="cow-leg-back-near" transform="translate(446 398) rotate(48)">
+        <path d="M-40 0L-34 110C-34 150 34 150 34 110L40 0" fill="#fffdf8" stroke="#29233a" stroke-width="7"/>
+        <path d="M-34 104Q0 116 34 104L34 110C34 150 -34 150 -34 110Z" fill="#a58aa6" stroke="#29233a" stroke-width="7"/>
+        <path d="M0 124L0 138" fill="none" stroke="#29233a" stroke-width="5"/>
+      </g>
+      <g aria-label="Near front leg" data-part="cow-leg-front-near" transform="translate(692 402) rotate(-52)">
+        <path d="M-40 0L-34 110C-34 150 34 150 34 110L40 0" fill="#fffdf8" stroke="#29233a" stroke-width="7"/>
+        <path d="M-33 48C-12 44 0 62 -8 76C-14 88 -26 86 -31 84Z" fill="#332c45"/>
+        <path d="M-34 104Q0 116 34 104L34 110C34 150 -34 150 -34 110Z" fill="#a58aa6" stroke="#29233a" stroke-width="7"/>
+        <path d="M0 124L0 138" fill="none" stroke="#29233a" stroke-width="5"/>
+      </g>
+      <g aria-label="Collar" data-part="cow-collar">
+        <path d="M708 300C712 345 745 380 808 384" fill="none" stroke="#29233a" stroke-width="29"/>
+        <path d="M708 300C712 345 745 380 808 384" fill="none" stroke="#f0566f" stroke-width="16"/>
+      </g>
+      <g aria-label="Head" data-part="cow-head" transform="translate(815 255) rotate(8)">
+        <g aria-label="Left ear" data-part="cow-ear-left">
+          <path d="M-82 -66C-118 -98 -165 -88 -178 -55C-160 -22 -115 -18 -86 -32Z" fill="#3a334d" stroke="#29233a" stroke-width="7"/>
+          <path d="M-98 -56C-120 -73 -146 -71 -157 -54C-142 -38 -116 -36 -98 -43Z" fill="#ffb3c4"/>
+        </g>
+        <g aria-label="Right ear" data-part="cow-ear-right">
+          <path d="M82 -66C118 -98 165 -88 178 -55C160 -22 115 -18 86 -32Z" fill="#3a334d" stroke="#29233a" stroke-width="7"/>
+          <path d="M98 -56C120 -73 146 -71 157 -54C142 -38 116 -36 98 -43Z" fill="#ffb3c4"/>
+        </g>
+        <g aria-label="Little horns" data-part="cow-horns" fill="#ffe7bd" stroke="#29233a" stroke-width="7">
+          <path d="M-66 -92C-76 -120 -70 -140 -56 -150C-42 -138 -34 -122 -34 -104Z"/>
+          <path d="M66 -92C76 -120 70 -140 56 -150C42 -138 34 -122 34 -104Z"/>
+        </g>
+        <g aria-label="Face shape" data-part="cow-face-base">
+          <path d="M-95 -20C-95 -90 -50 -115 0 -115C50 -115 95 -90 95 -20C100 10 105 40 95 65C80 105 40 115 0 115C-40 115 -80 105 -95 65C-105 40 -100 10 -95 -20Z" fill="#fffdf8"/>
+          <g aria-label="Eye patch" clip-path="url(#face)">
+            <path d="M24 -125C10 -85 4 -40 20 -8C34 18 70 24 112 12L112 -125Z" fill="#332c45"/>
+          </g>
+          <path d="M-95 -20C-95 -90 -50 -115 0 -115C50 -115 95 -90 95 -20C100 10 105 40 95 65C80 105 40 115 0 115C-40 115 -80 105 -95 65C-105 40 -100 10 -95 -20Z" fill="none" stroke="#29233a" stroke-width="7"/>
+        </g>
+        <g aria-label="Fluffy forelock" data-part="cow-forelock">
+          <path d="M-26 -106C-38 -134 -12 -148 -2 -132C6 -152 36 -140 27 -108C22 -90 12 -84 8 -78C4 -86 -2 -88 -6 -82C-12 -90 -22 -94 -26 -106Z" fill="#3a334d" stroke="#29233a" stroke-width="6"/>
+          <path d="M-12 -122Q-15 -112 -9 -102M12 -126Q16 -114 11 -104" fill="none" stroke="#776d92" stroke-width="4"/>
+        </g>
+        <g aria-label="Muzzle and smile" data-part="cow-muzzle">
+          <path d="M-14 82C-14 108 14 108 14 82Z" fill="#f0667f" stroke="#29233a" stroke-width="5"/>
+          <ellipse cx="0" cy="64" rx="83" ry="46" fill="#ffc2cf" stroke="#29233a" stroke-width="6"/>
+          <ellipse cx="-34" cy="36" rx="22" ry="7" fill="#ffe2e8" transform="rotate(-12 -34 36)"/>
+          <ellipse cx="-29" cy="54" rx="8" ry="10" fill="#a84f6b"/>
+          <ellipse cx="29" cy="54" rx="8" ry="10" fill="#a84f6b"/>
+          <path d="M-13 82C-13 106 13 106 13 82Q6 88 0 80Q-6 88 -13 82Z" fill="#f0667f" stroke="#29233a" stroke-width="5"/>
+          <path d="M-28 74Q-14 92 0 77Q14 92 28 74" fill="none" stroke="#29233a" stroke-width="6"/>
+        </g>
+        <g aria-label="Left eye" data-part="cow-eye-left">
+          <ellipse cx="-46" cy="-20" rx="25" ry="30" fill="#ffffff" stroke="#29233a" stroke-width="4"/>
+          <ellipse cx="-45" cy="-19" rx="21" ry="26" fill="url(#eyes)"/>
+          <circle cx="-38" cy="-29" r="8.5" fill="#fff"/>
+          <circle cx="-53" cy="-8" r="4.5" fill="#fff"/>
+          <path d="M-68 -37L-79 -45M-61 -46L-69 -57" fill="none" stroke="#29233a" stroke-width="5"/>
+        </g>
+        <g aria-label="Right eye" data-part="cow-eye-right">
+          <ellipse cx="46" cy="-20" rx="25" ry="30" fill="#ffffff" stroke="#29233a" stroke-width="4"/>
+          <ellipse cx="45" cy="-19" rx="21" ry="26" fill="url(#eyes)"/>
+          <circle cx="52" cy="-29" r="8.5" fill="#fff"/>
+          <circle cx="37" cy="-8" r="4.5" fill="#fff"/>
+          <path d="M68 -37L79 -45M61 -46L69 -57" fill="none" stroke="#fffdf8" stroke-width="5"/>
+        </g>
+        <g aria-label="Rosy cheeks" data-part="cow-blush" fill="#ff8fa8" opacity="0.8">
+          <ellipse cx="-78" cy="22" rx="14" ry="10"/>
+          <ellipse cx="78" cy="22" rx="14" ry="10"/>
+        </g>
+      </g>
+      <g aria-label="Golden bell" data-part="cow-bell" transform="translate(778 398) rotate(14)">
+        <circle cx="0" cy="31" r="8" fill="#b8732c" stroke="#29233a" stroke-width="5"/>
+        <path d="M-13 -12C-13 -28 13 -28 13 -12C22 -4 22 14 29 27Q0 36 -29 27C-22 14 -22 -4 -13 -12Z" fill="url(#bell)" stroke="#29233a" stroke-width="6"/>
+        <path d="M-10 -3Q-14 7 -15 17" fill="none" stroke="#fffbe0" stroke-width="5"/>
+      </g>
+    </g>
+  </g>
+</svg>

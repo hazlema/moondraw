@@ -3946,6 +3946,73 @@ for (const [name,insert] of Object.entries({
   assert.deepEqual(links.sort(),['clipPath','linearGradient','symbol'])
 }))
 
+test('About jumps over the moon and back without touching the open SVG or its history',t=>editor(t,async({p,cmd,run,load,pick,key,data})=>{
+  await p.emulateMedia({reducedMotion:'no-preference'})
+  await load(art('<defs><linearGradient id="sky"><stop stop-color="red"/></linearGradient></defs>'+
+    '<rect id="moon" width="120" height="80" fill="url(#sky)"/>'))
+  await pick('moon')
+  const original=await data()
+  await cmd('menu-Help')
+  await cmd('about')
+  const picture=p.getByRole('img',{name:'A cow jumping over a smiling moon'})
+  const replay=p.getByRole('button',{name:'Make the cow jump again'})
+  assert.ok(await picture.isVisible())
+  assert.ok(await picture.evaluate(svg=>[...svg.querySelectorAll('[id]')].every(n=>!studio.find(n.id))))
+  // Seek the native animations instead of waiting for particular frames.
+  const pose=fraction=>picture.evaluate((svg,fraction)=>{
+    const tracks=svg.getAnimations({subtree:true})
+    for (const track of tracks) {
+      if (fraction===1) track.finish()
+      else {
+        track.pause()
+        track.currentTime=fraction*track.effect.getTiming().duration
+      }
+    }
+    const box=selector=>svg.querySelector(selector).getBoundingClientRect()
+    const cow=box('[data-part=cow-body]'),moon=box('[data-part=moon] > circle:nth-child(2)')
+    return {x:(cow.x+cow.width/2-moon.x)/moon.width,above:cow.bottom<moon.top}
+  },fraction)
+  const start=await pose(0),top=await pose(.47),end=await pose(1)
+  assert.ok(start.x<0 && !start.above)
+  assert.ok(top.x>0 && top.x<1 && top.above)
+  assert.ok(end.x>1 && !end.above)
+  await replay.press('Enter')
+  assert.ok((await pose(0)).x>1)
+  assert.ok((await pose(1)).x<0)
+  await replay.click()
+  await picture.evaluate(svg=>{window.jump=svg.getAnimations({subtree:true})})
+  assert.ok(await run(()=>jump.some(a=>a.playState==='running')))
+  await key('Escape')
+  // The dialog leaves the accessibility tree before its close event runs.
+  await p.locator('dialog .about-sky').waitFor({state:'detached'})
+  assert.ok(await run(()=>jump.every(a=>a.playState==='idle')))
+  assert.equal(await data(),original)
+  assert.deepEqual(await run(()=>[studio.selection,studio.undoStack.length]),[['moon'],0])
+}))
+
+test('About fits compact windows and respects reduced motion, including changes while open',t=>editor(t,async({p,cmd})=>{
+  await p.emulateMedia({reducedMotion:'reduce'})
+  await cmd('menu-Help')
+  await cmd('about')
+  const dialog=p.locator('dialog'),replay=dialog.getByRole('button',{name:'Make the cow jump again'})
+  const still=async()=>{
+    await replay.waitFor({state:'hidden'})
+    assert.ok(await dialog.locator('[data-part=cow]').isVisible())
+    assert.equal(await dialog.evaluate(el=>el.getAnimations({subtree:true}).length),0)
+  }
+  await still()
+  for (const [width,height] of [[320,568],[900,320]]) {
+    await p.setViewportSize({width,height})
+    assert.ok(await dialog.evaluate(el=>el.scrollWidth===el.clientWidth && el.scrollHeight===el.clientHeight))
+  }
+  await p.emulateMedia({reducedMotion:'no-preference'})
+  await replay.waitFor()
+  await p.emulateMedia({reducedMotion:'reduce'})
+  await still()
+  await dialog.getByRole('button',{name:'Done'}).click()
+  assert.ok(await dialog.isHidden())
+}))
+
 test('Tab leaves the canvas in both directions and F toggles the panels',t=>editor(t,async({p,run,key})=>{
   const canvas=p.locator('.view'),panels=p.locator('.side')
   const onCanvas=()=>run(()=>studio.root.activeElement===studio.view)

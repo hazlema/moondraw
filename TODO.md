@@ -25,4 +25,4 @@
 
 ## Easter eggs
 
-- [ ] **Have a little cow jump over the moon in the About dialog.** A nod to the one letter that turns MooTools into MoonTools.
+- [x] **Have a little cow jump over the moon in the About dialog.** A nod to the one letter that turns MooTools into MoonTools. Click the sky to jump back.

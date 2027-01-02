@@ -1,5 +1,6 @@
 import {xml,esc,attrs,artBox,parseArt,nameOf,safeName} from './svg.js'
 import {tools,spinner} from './shell.js'
+import {showAbout} from './about.js'
 
 export const imageData=blob=>new Promise((resolve,reject)=>{
   const reader=new FileReader()
@@ -226,7 +227,7 @@ export const fileMethods={
     format.onchange=()=>this.$('.png-options').hidden=format.value!=='PNG'
   },
   help(kind) {
-    if (kind==='about') return this.modal('MoonDraw',`<p>A vector sketchbook for drawing by hand and collaborating with an agent.</p><p>Version 0.1.0</p><p class="hint">Built with native SVG, Paper.js geometry, DM Sans and Lucide icons. Third-party notices are included in this file.</p>`)
+    if (kind==='about') return showAbout(this)
     if (kind==='guide') return this.modal('Drawing together',`<p>Select a sketch, photo composition or a single part and describe the change below the canvas. With nothing selected, your description creates new artwork.</p>
       <p>Try “Turn these shapes into a spaceship” or “Crack the glass, keeping the frame intact.”</p>
       <p>MoonDraw includes only your selection and the definitions it needs. Check the preview before applying. Changes to the requested part require a fresh request.</p>
